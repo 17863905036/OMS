@@ -3,14 +3,16 @@
 | 项目 | 内容 |
 | --- | --- |
 | 文档编号 | OMS-HLD-001A |
-| 版本 | V0.1（初稿） |
-| 编写日期 | 2026-10-27 |
-| 配套文档 | `OMS-总体设计-精炼版.md`（OMS-HLD-001，V0.91） |
+| 版本 | V1.1（P2 完成） |
+| 编写日期 | 2026-10-27（V1.1：2026-11-03） |
+| 配套文档 | `OMS-总体设计-精炼版.md`（OMS-HLD-001，V1.12） |
 | 读者 | 评审人、架构师、各 DD 编写者 |
 | 上游依据 | `docs/requirements/OMS-需求规格说明书.md` 及 18 个模块分册（77 条 FR） |
+| 清单来源 | 旧稿 V0.45（已冻结，git 历史可查），按主文档 V1.12 对账后搬运 |
 
 > 本册是**登记册**，不是设计。规则写在主文档，取值与清单写在这里。
 > 两者冲突时，**以主文档的规则为准**；本册只负责「有哪些、归谁、叫什么」。
+> 共 12 节：需求追踪矩阵、接口、表、错误码、枚举、权限点、ADR、遗留台账（含旧稿 ODI 处置）、关键配置项、DD 骨架、图清单、PG 能力登记。
 
 ---
 
@@ -160,21 +162,361 @@
 
 ---
 
-## 2–7. 其余清单（待建）
+## 2. 接口登记
 
-以下六类清单的数据源已明确，但**尚未逐项整理**。在主文档第 8 章的统一规则下，它们不阻塞评审，但会阻塞 DD 编写。
+> 只登记「有哪些、归谁、叫什么」；**路径、方法、报文、权限点**由各 DD 在接口设计章节回填。暴露面按主文档 8.1 的路径前缀划分：UI / 机机 / 子请求 / 回调。
 
-| 章节 | 清单 | 数据源 | 状态 |
+**对账口径**：旧稿 74 条；`IF-AUTHZ-SYNC`（角色配置推送）被 V0.91 的拉取式快照取代，新增 `IF-AUTHZ-SNAPSHOT`、`IF-AUTHZ-SCOPE`、`IF-METERING-REPORT` 三条 → **76 条**。
+
+| 接口标识 | 域 | 所属 DD | 提供方 | 消费方 | 说明 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `IF-AUTH-LOGIN` | auth | DD-02 | oms-authn | Web | 本地登录（含验证码判定） | 待实现 |
+| `IF-AUTH-CAPTCHA` | auth | DD-02 | oms-authn | Web | 验证码生成 | 待实现 |
+| `IF-AUTH-LOGOUT` | auth | DD-02 | oms-authn | Web | 本地登出 | 待实现 |
+| `IF-AUTH-RENEW` | auth | DD-02 | oms-authn | Web | 会话续期 | 待实现 |
+| `IF-AUTH-CHPWD` | auth | DD-02 | oms-authn | Web | 首登/自助改密 | 待实现 |
+| `IF-AUTH-AGREEMENT` | auth | DD-02 | oms-authn | Web | 协议查询与确认 | 待实现 |
+| `IF-SESSION-LIST` | auth | DD-02 | oms-authn | Web | 在线会话列表 | 待实现 |
+| `IF-SESSION-KICK` | auth | DD-02 | oms-authn | Web | 剔除会话（批量） | 待实现 |
+| `IF-POLICY-READ` | auth | DD-02 | oms-authn | Web | 三类策略读取 | 待实现 |
+| `IF-POLICY-WRITE` | auth | DD-02 | oms-authn | Web | 三类策略保存 | 待实现 |
+| `IF-ACC-LIST` | account | DD-01 | oms-identity | Web | 账户列表（筛选/分页） | 待实现 |
+| `IF-ACC-CREATE` | account | DD-01 | oms-identity | Web | 创建本地账户 | 待实现 |
+| `IF-ACC-UPDATE` | account | DD-01 | oms-identity | Web | 修改账户（含用户组迁移） | 待实现 |
+| `IF-ACC-DELETE` | account | DD-01 | oms-identity | Web | 删除（单个/批量） | 待实现 |
+| `IF-ACC-LOCK` | account | DD-01 | oms-identity | Web | 锁定 | 待实现 |
+| `IF-ACC-ACTIVATE` | account | DD-01 | oms-identity | Web | 激活 | 待实现 |
+| `IF-ACC-RESETPWD` | account | DD-01 | oms-identity | Web | 重置密码 | 待实现 |
+| `IF-ACC-IMPORT` | sso | DD-03 | oms-sso | Web | 外部账号导入 | 待实现 |
+| `IF-UG-CRUD` | authz | DD-04 | oms-authz | Web | 用户组增删改查 | 待实现 |
+| `IF-UG-MEMBER` | authz | DD-04 | oms-authz | Web | 成员添加/移除/迁移 | 待实现 |
+| `IF-UG-ROLES` | authz | DD-04 | oms-authz | Web | 绑定/解绑角色 | 待实现 |
+| `IF-UG-RGS` | authz | DD-04 | oms-authz | Web | 关联/解除资源组 | 待实现 |
+| `IF-RG-CRUD` | authz | DD-04 | oms-authz | Web | 资源组增删改查 | 待实现 |
+| `IF-RG-RES` | authz | DD-04 | oms-authz | Web | 资源清单（只读） | 待实现 |
+| `IF-RG-GRANT` | authz | DD-04 | oms-authz | Web | 授权用户组 | 待实现 |
+| `IF-ROLE-READ` | authz | DD-04 | oms-authz | Web | 角色清单与权限范围（只读） | 待实现 |
+| `IF-AUTHZ-PROFILE` | authz | DD-04 | oms-authz | Web | 当前用户权限与菜单 | 待实现 |
+| `IF-AUTHZ-CHECK` | authz | DD-04 | oms-authz | Nginx（子请求） | 接口级权限判定（/_authz） | 待实现 |
+| `IF-AUTHZ-SCOPE` | authz | DD-04 | oms-authz | 上层业务 | 可见范围查询（fail-closed） | 待实现 |
+| `IF-AUTHZ-SNAPSHOT` | authz | DD-04 | oms-authz | 上层业务 | 授权快照拉取（since=版本；只做展示映射，不做判定） | 待实现 |
+| `IF-RES-REGISTER` | registry | DD-11 | oms-common | 上层业务 | 模块与资源类型注册 | 待实现 |
+| `IF-RES-QUERY` | authz | DD-04 | **上层业务** | oms-authz | **OMS 回调资源查询**（由上层实现；失败标记清单陈旧，不删归属） | 契约已定 |
+| `IF-SSO-AUTHORIZE` | sso | DD-03 | oms-sso | 下游客户端 | 单点登录授权 | 待实现 |
+| `IF-SSO-TICKET` | sso | DD-03 | oms-sso | 下游客户端 | ticket 校验 | 待实现 |
+| `IF-SSO-SLO` | sso | DD-03 | oms-sso | 下游客户端 | 单点登出通知 | 待实现 |
+| `IF-SSO-CALLBACK` | sso | DD-03 | oms-sso | 上游认证 | 上游回调 | 待实现 |
+| `IF-OPLOG-REPORT` | audit | DD-05 | oms-audit | 子模块/上层 | 操作日志上报 | 待实现 |
+| `IF-OPLOG-QUERY` | audit | DD-05 | oms-audit | Web | 操作日志查询 | 待实现 |
+| `IF-OPLOG-EXPORT` | audit | DD-05 | oms-audit | Web | 导出 CSV（异步） | 待实现 |
+| `IF-RTLOG-COLLECT` | audit | DD-05 | oms-audit | Web | 发起日志收集 | 待实现 |
+| `IF-RTLOG-DOWNLOAD` | audit | DD-05 | oms-audit | Web | 下载日志包 | 待实现 |
+| `IF-TASK-LIST` | task | DD-06 | oms-task | Web | 任务列表与详情 | 待实现 |
+| `IF-TASK-CANCEL` | task | DD-06 | oms-task | Web | 取消任务 | 待实现 |
+| `IF-BAK-PLAN` | task | DD-06 | oms-task | Web | 备份计划读写 | 待实现 |
+| `IF-BAK-RUN` | task | DD-06 | oms-task | Web | 立即备份 | 待实现 |
+| `IF-BAK-COPY` | task | DD-06 | oms-task | Web | 备份副本清单 | 待实现 |
+| `IF-CERT-READ` | cert | DD-07 | oms-cert | Web | 证书列表与详情 | 待实现 |
+| `IF-CERT-IMPORT` | cert | DD-07 | oms-cert | Web | 导入/覆盖证书 | 待实现 |
+| `IF-CERT-CSR` | cert | DD-07 | oms-cert | Web | 生成 CSR | 待实现 |
+| `IF-CERT-WARN` | cert | DD-07 | oms-cert | Web | 过期预警配置 | 待实现 |
+| `IF-INSP-QUERY` | cert | DD-07 | oms-cert | Web | 巡检结果查询 | 待实现 |
+| `IF-LIC-ESN` | license | DD-08 | oms-license | Web | ESN 查询/导出 | 待实现 |
+| `IF-LIC-IMPORT` | license | DD-08 | oms-license | Web | 导入 License | 待实现 |
+| `IF-LIC-ACTIVATE` | license | DD-08 | oms-license | Web | 激活 | 待实现 |
+| `IF-LIC-REVOKE` | license | DD-08 | oms-license | Web | 吊销 | 待实现 |
+| `IF-LIC-INFO` | license | DD-08 | oms-license | Web | 授权与消耗信息 | 待实现 |
+| `IF-LIC-INVALID` | license | DD-08 | oms-license | Web | 失效信息查询 | 待实现 |
+| `IF-METERING-REPORT` | metering | DD-08 | oms-license | 上层业务 | 计量登记（失败重试，不阻断业务） | 待实现 |
+| `IF-ALM-LIST` | alarm | DD-09 | oms-alarm | Web | 告警列表（当前/历史） | 待实现 |
+| `IF-ALM-CLEAR` | alarm | DD-09 | oms-alarm | Web | 清除（单个/批量） | 待实现 |
+| `IF-ALM-REPORT` | alarm | DD-09 | oms-alarm | 子模块/上层 | 告警上报与清除上报 | 待实现 |
+| `IF-ALM-RULE` | alarm | DD-09 | oms-alarm | Web | 屏蔽规则 CRUD | 待实现 |
+| `IF-ALM-STAT` | alarm | DD-09 | oms-alarm | Web | 告警统计 | 待实现 |
+| `IF-INT-SNMP` | integration | DD-09 | oms-integration | Web | SNMP 通道 CRUD/测试 | 待实现 |
+| `IF-INT-SFTP` | integration | DD-09 | oms-integration | Web | SFTP 配置/测试 | 待实现 |
+| `IF-INT-CA` | integration | DD-09 | oms-integration | Web | CA 配置/申请 | 待实现 |
+| `IF-CRY-ENC` | crypto | DD-10 | oms-crypto | 内部/上层 | 加密 | 待实现 |
+| `IF-CRY-DEC` | crypto | DD-10 | oms-crypto | 内部/上层 | 解密 | 待实现 |
+| `IF-COM-I18N` | common | DD-11 | oms-common | Web | 语言包与切换 | 待实现 |
+| `IF-COM-LOGO` | common | DD-11 | oms-common | Web | Logo 上传/恢复默认 | 待实现 |
+| `IF-COM-CONFIG` | common | DD-11 | oms-common | Web | 系统配置读写 | 待实现 |
+| `IF-STATIC-PUBLISH` | common | DD-11 | oms-common | Web / 上层业务 CI | 上层页面静态资源发布（跨命名空间**只能走该接口**，不直接挂载 PVC） | 待实现 |
+| `IF-ARCHIVE-RUN` | task | DD-06 | oms-task | Web | 触发转储（按月/超量/手动，**共用入口**，`type=OPLOG/ALARM`） | 待实现 |
+| `IF-ARCHIVE-LIST` | task | DD-06 | oms-task | Web | 转储包列表与下载 | 待实现 |
+| `IF-ARCHIVE-CONFIG` | task | DD-06 | oms-task | Web | 转储配置（周期、数量阈值、保留数、SFTP 上传开关） | 待实现 |
+| `IF-HEALTH` | platform | 平台 | oms-common | K8s | 探针 | 待实现 |
+
+> `/oms/internal/**` 与 `/_authz` 在 Nginx 上对外屏蔽，只允许集群内调用（主文档 8.1）；`IF-RES-QUERY` 的方向相反，由 OMS 回调上层业务。
+
+**六个上下层契约 ↔ 接口标识**（契约语义见主文档 8.6）：
+
+| 契约 | 接口标识 | 方向 |
+| --- | --- | --- |
+| 模块注册 | `IF-RES-REGISTER` | 业务 → OMS |
+| 资源查询 | `IF-RES-QUERY` | OMS → 业务（回调） |
+| 可见范围 | `IF-AUTHZ-SCOPE` | 业务 → OMS（fail-closed） |
+| 授权快照 | `IF-AUTHZ-SNAPSHOT` | 业务 → OMS（拉取） |
+| 计量登记 | `IF-METERING-REPORT` | 业务 → OMS（失败重试） |
+| 审计上报 | `IF-OPLOG-REPORT` | 业务 → OMS（失败重试） |
+
+---
+
+## 3. 表清单与表属主
+
+> 每张表**唯一属主**；跨域只可引用，不得定义。字段级说明归各 DD，建表前先在本表登记。
+
+**对账口径**：旧稿 44 张；补入主文档 3.8.3 注册模型新增的 `menu`、`api_permission` → **46 张**。`menu` 归 DD-11（前端信息架构），`api_permission` 归 DD-04（接口判定）；两者数据域记「授权」，命名沿用 3.8.3，不带域前缀。
+
+| 表名 | 数据域 | 属主 DD | 被哪些 DD 引用 | 关键关系 | 增长特征 |
+| --- | --- | --- | --- | --- | --- |
+| `account` | 身份 | DD-01 | 02、03、04、05、06、09、11 | → `user_group` | 平稳 |
+| `account_credential` | 身份 | DD-01 | 02 | 1–1 `account`（仅本地账号有） | 平稳 |
+| `agreement` | 身份 | DD-02 | 01、05 | N–1 `account` | 平稳 |
+| `user_group` | 授权 | DD-04 | 01、03、05、11 | 1–N `account` | 平稳 |
+| `user_group_role` | 授权 | DD-04 | 03、11 | N–N `user_group`×`role` | 平稳 |
+| `user_group_resource_group` | 授权 | DD-04 | 03、11 | N–N | 平稳 |
+| `role` | 授权 | DD-04 | 01、02、03、11 | 1–N `role_permission` | 极平稳（随版本） |
+| `permission` | 授权 | DD-04 | 全部 | 树形 | 极平稳（随版本） |
+| `role_permission` | 授权 | DD-04 | 全部 | N–N | 极平稳（随版本） |
+| `menu` | 授权 | DD-11 | 04 | → `permission`；一个菜单一个权限点 | 极平稳（随版本） |
+| `api_permission` | 授权 | DD-04 | 11 | → `permission`；注册方写、判定方读 | 极平稳（随版本） |
+| `resource_type` | 授权 | DD-04 | 11 | 1–N `resource` | 平稳 |
+| `resource` | 授权 | DD-04 | 11 | → `resource_group`、`resource_type` | 随上层业务 |
+| `resource_group` | 授权 | DD-04 | 01、03、11 | 1–N `resource` | 平稳 |
+| `auth_session` | 会话 | DD-02 | 05、06 | → `account` | 有界（在线数） |
+| `login_attempt` | 会话 | DD-02 | 05 | → `account`/来源 | 中频 |
+| `policy_config` | 策略 | DD-02 | 01、03 | 键值 | 极平稳 |
+| `policy_change` | 策略 | DD-02 | 05 | → `policy_config` | 低频（不可变） |
+| `sso_client` | 单点 | DD-03 | 11 | 1–N `ticket` | 平稳 |
+| `ticket` | 单点 | DD-03 | 05 | → `account`、`sso_client` | 中频 |
+| `ticket_usage` | 单点 | DD-03 | 05 | N–N | 中频 |
+| `operation_log` | 审计 | DD-05 | 全部（只读） | → `account`（弱引用） | **持续增长**（分区） |
+| `log_package` | 审计 | DD-05 | 06 | → `task` | 中频 |
+| `task` | 任务 | DD-06 | 05、07、08、09 | — | 平稳 |
+| `outbox_event` | 任务 | DD-06 | 全部（写入方） | — | 中频（短保留） |
+| `backup_plan` | 备份 | DD-06 | 05 | 1–1 | 极平稳 |
+| `backup_copy` | 备份 | DD-06 | 05、09 | → `task` | 有界（副本上限） |
+| `certificate` | 证书 | DD-07 | 05、09、11 | — | 极平稳 |
+| `inspection_record` | 证书 | DD-07 | 05、09 | → `certificate` | 低频（不可变） |
+| `license` | 许可 | DD-08 | 05、09 | 1–N `license_metric` | 极平稳（不可变追加） |
+| `license_metric` | 许可 | DD-08 | 05、09 | → `license` | 极平稳 |
+| `license_invalid` | 许可 | DD-08 | 05 | → `license` | 低频（不可删） |
+| `alarm` | 告警 | DD-09 | 05、06、07、08 | — | **持续增长**（分区） |
+| `alarm_rule` | 告警 | DD-09 | 05 | — | 平稳 |
+| `alarm_clear_log` | 告警 | DD-09 | 05 | → `alarm` | 中频 |
+| `snmp_channel` | 集成 | DD-09 | 05、07 | — | 平稳 |
+| `sftp_config` | 集成 | DD-09 | 06 | —（全局唯一） | 极平稳 |
+| `ca_config` | 集成 | DD-09 | 07 | —（全局唯一） | 极平稳 |
+| `secret_ref` | 密钥 | DD-10 | 01、02、03、07、09 | — | 平稳 |
+| `key_version` | 密钥 | DD-10 | 07、09 | → `secret_ref` | 低频 |
+| `system_config` | 平台 | DD-11 | 全部 | — | 平稳 |
+| `system_identity` | 平台 | DD-08 | 05、11 | 单行 | 不变 |
+| `module_registry` | 平台 | DD-11 | 04 | 1–N `resource_type` | 平稳 |
+| `schema_change_log` | 平台 | DD-11 | 部署 | — | 极低频 |
+| `archive_package` | 任务 | DD-06 | 05、09、11 | → `task`；按类型/时间检索 | 有界（每类型 10 个） |
+| `shedlock` | 平台 | DD-11 | 调度 | — | 极平稳 |
+
+> **合计 46 张**（不含分区子表）。审查要点：不存在 `account_role`、`account_resource_group`（R-02）；告警表无删除入口（R-07）。
+
+---
+
+## 4. 错误码登记
+
+> 格式 `<域>_<三位数字>`（主文档 8.2）：`000–099` 参数与通用、`100–199` 认证与会话、`200–299` 授权、`300–399` 资源与状态、`400–499` 业务规则、`500–599` 依赖与内部。**同一域只能有一个属主**，新码在本表登记后再写代码。
+
+> 旧稿的 `AUTHN-BAD-CREDENTIAL` 风格（连字符可读码）已废弃，**不迁移**。全表随 DD 编写逐行沉淀；下表先固定域与属主。
+
+| 域 | 属主 DD | 已登记示例 | 备注 |
 | --- | --- | --- | --- |
-| 2 | 接口登记（路径、方法、权限点、请求/响应要点） | 主文档 8.1 的域清单 + 各 FR | 待建 |
-| 3 | 表清单与表属主（含字段级说明的指向） | 各 DD 的建表章节 | 待建 |
-| 4 | 错误码全表 | 主文档 8.2 的域段规则 | 待建 |
-| 5 | 枚举与字典全表 | 主文档 8.5 的三类分治 | 待建 |
-| 6 | 权限点清单与角色矩阵 | 主文档 3.1.5、3.8.3、7.3 | 待建 |
-| 7 | ADR 全表（已定决策与预留扩展位） | 主文档 0.3、4.14 及各章的取舍 | 待建 |
+| `COMMON` | DD-11 | `COMMON_001` | 参数与通用 |
+| `AUTH` | DD-02 | `AUTH_101` | 认证与会话 |
+| `ACCOUNT` | DD-01 | `ACCOUNT_301` | 账户资源与状态 |
+| `AUTHZ` | DD-04 | `AUTHZ_201` | 授权、范围、三权分立 |
+| `SSO` | DD-03 | — | 单点登录与 ticket |
+| `AUDIT` | DD-05 | — | 操作日志与运行日志 |
+| `TASK` | DD-06 | — | 任务、备份、转储 |
+| `CERT` | DD-07 | `CERT_401` | 证书与巡检 |
+| `LICENSE` | DD-08 | — | 许可、ESN、计量 |
+| `ALARM` | DD-09 | `ALARM_501` | 告警与上报 |
+| `INTEGRATION` | DD-09 | — | SNMP / SFTP / CA 通道 |
+| `CRYPTO` | DD-10 | — | 加解密 |
+| `METERING` | DD-08 | — | 计量登记（归 license 模块） |
+| `REGISTRY` | DD-11 | — | 模块与路由注册 |
 
-> 建册顺序建议：**权限点与角色矩阵 → 接口登记 → 表清单 → 错误码 → 枚举 → ADR**。
-> 前两项是 DD 的地基，后三项可以在 DD 编写过程中反向沉淀。
+---
+
+## 5. 枚举与字典全表
+
+> 唯一来源。同一枚举只能有一个定义处，值一经发布不复用（主文档 8.5）。**对账**：旧稿 28 组；`角色来源` 按主文档 3.1.1 改为 `BUILTIN` / `MODULE`，`CUSTOM` 已废弃。
+
+| 字典 | 取值 |
+| --- | --- |
+| 账户状态 | `PENDING_ACTIVATION` / `ACTIVE` / `LOCKED` / `DELETED` |
+| 认证类型 | `LOCAL` / `EXTERNAL` |
+| 会话状态 | `ACTIVE` / `EXPIRED` / `LOGGED_OUT` / `KICKED` |
+| 会话失效原因 | `IDLE_TIMEOUT` / `MAX_LIFETIME` / `LOGOUT` / `KICKED` / `ACCOUNT_DISABLED` / `PWD_RESET` / `AUTHZ_CHANGED` / `AGREEMENT_REJECTED` |
+| 任务类型 | `BACKUP` / `LOG_COLLECT` / `OPLOG_EXPORT` / `LICENSE_CHECK` / `CERT_INSPECT` / `CLEANUP` |
+| 任务状态 | `QUEUED` / `RUNNING` / `SUCCEEDED` / `FAILED` / `CANCELLED` |
+| 备份类型 | `MANUAL` / `AUTO` |
+| 备份组件 | `OMS` / `MODEL_ENGINE` / `TERABASE` |
+| 备份频率 | `DAILY` / `WEEKLY` |
+| 证书状态 | `VALID` / `EXPIRING` / `EXPIRED` / `INVALID` |
+| License 状态 | `PENDING` / `ACTIVE` / `EXPIRING` / `EXPIRED` / `REVOKED` |
+| 失效类型 | `EXPIRED` / `REVOKED` / `IMPORT_FAILED` |
+| 告警级别 | `ADVISORY` / `MINOR` / `MAJOR` / `CRITICAL` |
+| 告警清除方式 | `AUTO` / `MANUAL` |
+| 告警来源 | `cert` / `license` / `backup` / `log` / `thirdparty` / `platform` |
+| 日志类型 | `SECURITY` / `OPERATION` |
+| 日志状态 | `SUCCESS` / `FAILURE` |
+| 屏蔽日期类型 | `PERMANENT` / `RANGE` |
+| 屏蔽时间段类型 | `ALL_DAY` / `RANGE` |
+| SNMP 版本 | `V2C` / `V3` |
+| SNMP 鉴权算法 | `SHA-512` / `SHA-384` / `SHA-256` / `SHA` / `MD5` |
+| SNMP 加密算法 | `AES-256` / `AES-128` / `DES` |
+| SNMP 上报数据类型 | `ALARM` |
+| 通道状态 | `ENABLED` / `DISABLED` / `UNREACHABLE` |
+| 权限点类型 | `MENU` / `BUTTON` / `API` / `CAPABILITY` |
+| 角色来源 | `BUILTIN` / `MODULE` |
+| 配置来源 | `CONFIGMAP` / `DB` / `SECRET` / `DEFAULT` |
+| Outbox 状态 | `PENDING` / `SENDING` / `DONE` / `DEAD` |
+
+---
+
+## 6. 权限点与角色矩阵
+
+> 唯一来源。DD 只能引用；新增须改本节并走变更评审。编码规则 `<域>.<对象>.<动作>[.<限定>]`，`fn.*` 为 OMS 自身功能，`cap.*` 为业务资源能力（主文档 3.1.2）。
+
+### 6.1 功能权限点（`fn.*`）
+
+| 权限点 | 类型 | 说明 | 系统管理员 | 安全管理员 | 审计管理员 |
+| --- | --- | --- | --- | --- | --- |
+| `fn.home.view` | MENU | 首页 | ✅ | ✅ | ✅ |
+| `fn.account.view` | MENU | 账户列表/详情 | ✅ | ✅ | ✅ |
+| `fn.account.create` | BUTTON | 创建账户 | ✅ | — | — |
+| `fn.account.edit` | BUTTON | 修改账户（含用户组迁移） | ✅ | — | — |
+| `fn.account.delete` | BUTTON | 删除/批量删除 | ✅ | — | — |
+| `fn.account.resetPwd` | BUTTON | 重置密码 | ✅ | — | — |
+| `fn.account.lock` | BUTTON | 锁定 | — | ✅ | — |
+| `fn.account.activate` | BUTTON | 激活 | — | ✅ | — |
+| `fn.account.import` | BUTTON | 导入外部账号 | ✅ | — | — |
+| `fn.session.view` | MENU | 会话列表 | ✅ | — | — |
+| `fn.session.kick` | BUTTON | 剔除会话 | ✅ | — | — |
+| `fn.ug.view` | MENU | 用户组列表 | ✅ | — | ✅ |
+| `fn.ug.manage` | BUTTON | 创建/修改/删除用户组 | ✅ | — | — |
+| `fn.ug.member` | BUTTON | 成员添加/移除/迁移 | ✅ | — | — |
+| `fn.ug.perm` | BUTTON | 绑定角色/关联资源组 | ✅ | — | — |
+| `fn.rg.view` | MENU | 资源组列表/资源清单 | ✅ | — | ✅ |
+| `fn.rg.manage` | BUTTON | 创建/修改/删除资源组 | ✅ | — | — |
+| `fn.rg.grant` | BUTTON | 授权用户组 | ✅ | — | — |
+| `fn.role.view` | API | 角色清单与权限范围（只读） | ✅ | ✅ | ✅ |
+| `fn.security.policy.view` | MENU | 安全策略页 | — | ✅ | — |
+| `fn.security.policy.edit` | BUTTON | 修改三类策略 | — | ✅ | — |
+| `fn.cert.view` | MENU | 证书列表/详情 | ✅ | — | ✅ |
+| `fn.cert.write` | BUTTON | 导入证书/修改预警 | ✅ | — | — |
+| `fn.cert.csr` | BUTTON | 生成 CSR | ✅ | — | — |
+| `fn.cert.download` | BUTTON | 下载证书 | ✅ | — | ✅ |
+| `fn.license.view` | MENU | License 页面/ESN | ✅ | ✅ | ✅ |
+| `fn.license.manage` | BUTTON | 导入/激活/吊销 | ✅ | — | — |
+| `fn.backup.view` | MENU | 备份页与副本清单 | ✅ | — | — |
+| `fn.backup.execute` | BUTTON | 立即备份 | ✅ | — | — |
+| `fn.backup.config` | BUTTON | 修改备份计划 | ✅ | — | — |
+| `fn.oplog.view` | MENU | 操作日志查询 | ✅ | ✅ | ✅ |
+| `fn.oplog.export` | BUTTON | 导出 CSV | ✅ | ✅ | ✅ |
+| `fn.runlog.view` | MENU | 运行日志列表 | ✅ | — | — |
+| `fn.runlog.collect` | BUTTON | 发起/一键收集 | ✅ | — | — |
+| `fn.runlog.download` | BUTTON | 下载日志包 | ✅ | — | — |
+| `fn.alarm.view` | MENU | 告警列表（当前/历史） | ✅ | ✅ | ✅ |
+| `fn.alarm.clear` | BUTTON | 清除/批量清除 | ✅ | — | — |
+| `fn.alarm.mask` | BUTTON | 设置屏蔽规则 | ✅ | — | — |
+| `fn.alarm.export` | BUTTON | 导出告警 | ✅ | — | — |
+| `fn.alarm.rule.view` | MENU | 屏蔽规则列表 | ✅ | — | — |
+| `fn.alarm.rule.manage` | BUTTON | 规则 CRUD/启停 | ✅ | — | — |
+| `fn.alarm.stat.view` | MENU | 告警统计 | ✅ | ✅ | ✅ |
+| `fn.alarm.stat.export` | BUTTON | 导出统计 | ✅ | — | — |
+| `fn.integration.view` | MENU | 第三方接入页 | ✅ | — | — |
+| `fn.integration.snmp.manage` | BUTTON | SNMP 通道 CRUD/测试 | ✅ | — | — |
+| `fn.integration.sftp.manage` | BUTTON | SFTP 配置/测试/启停 | ✅ | — | — |
+| `fn.integration.ca.manage` | BUTTON | CA 配置/申请 | ✅ | — | — |
+| `fn.task.view` | MENU | 任务中心 | ✅ | ✅ | ✅ |
+| `fn.task.cancel` | BUTTON | 取消任务 | ✅ | — | — |
+| `fn.self.profile` | BUTTON | 查看/修改个人信息 | ✅ | ✅ | ✅ |
+| `fn.self.pwd` | BUTTON | 自助改密 | ✅ | ✅ | ✅ |
+| `fn.auth.login.web` | API | 页面登录通道（humanAccess 持有） | — | — | — |
+| `fn.auth.token.api` | API | 机机 token 端点（m2mAccess 持有） | — | — | — |
+| `fn.audit.trace` | MENU | 越权/屏蔽告警追溯入口 | — | — | ✅ |
+| `fn.module.*` | MENU | 上层业务注册的菜单（由注册方声明，OMS 只校验） | 按授权 | 按授权 | 按授权 |
+
+### 6.2 资源能力点（`cap.*`）
+
+| 权限点 | 说明 | 系统管理员 | 安全管理员 | 审计管理员 | 业务运维 |
+| --- | --- | --- | --- | --- | --- |
+| `cap.*.view` | 查看任意类型资源 | ✅ | — | ✅ | 按角色 |
+| `cap.*.operate` | 操作任意类型资源 | ✅ | — | — | 按角色 |
+| `cap.model-infer.invoke` | 调用模型推理资源 | — | — | — | 按角色（示例） |
+| `cap.model-train.submit` | 提交模型训练任务 | — | — | — | 按角色（示例） |
+
+> `cap.*` 的完整清单由上层业务注册（`IF-RES-REGISTER`），OMS 只做通配匹配与判定；上表为三个内置角色与业务运维的默认能力示例。
+
+### 6.3 内置角色与准入角色
+
+| 角色编码 | 类型 | 权限来源 | 说明 |
+| --- | --- | --- | --- |
+| `systemAdmin` | 权限角色 | 全部 `fn.*`（含证书、第三方接入、备份） | 唯一可写证书与接入配置 |
+| `securityAdmin` | 权限角色 | 账户锁定/激活、三类安全策略 | 证书不可读、第三方接入不可见（W-02） |
+| `auditAdmin` | 权限角色 | 审计查询、日志与告警只读、追溯入口 | 只读 |
+| `m2mAccess` | 准入角色 | `fn.auth.token.api` | 只决定 token 通道，不承载业务权限 |
+| `humanAccess` | 准入角色 | `fn.auth.login.web` | 只决定页面通道；管理员组由初始化预置 |
+| 模块服务角色 | 权限角色 | 模块安装时注册（仅自有前缀） | 不得占用三个管理员编码与两个准入角色编码（R-06） |
+
+> **三权分立按三个管理员角色编码判定**，不依赖权限点哨兵；旧稿 `cap.__sys_admin` 等三个哨兵权限点已在 V0.83 废弃，未迁移。每个用户组至少绑定一个准入角色（3.1.5）。
+
+---
+
+## 7. ADR 全表
+
+> ADR 只增不改：被取代的条目**保留原文**，在状态列标注，并在 7.2 给出当前结论。新增决策追加编号，不复用旧号。
+
+### 7.1 主表
+
+> **影响范围**列保留旧稿章节号，只表示影响面，**不要按编号跳转**。现行章节见精炼版同名主题：证书 → 3.4，加解密 → 3.5，部署 → 7.2，数据库变更 → 7.4，转储 → 3.3.4。表内 `ODI-xx` 属旧稿编号，处置见 8.7；现行待决项以主文档 9.1 为准。
+
+| 编号 | 决策 | 备选方案 | 结论 | 理由 | 影响范围 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+| ADR-001 | 调度方案 | ①`@Scheduled`+ShedLock ②Quartz 集群 ③XXL-Job ④K8s CronJob | **①**，封装 `SchedulerPort`；Quartz 为升级路径 | 现有 20 处任务中无一项需要运行期改 cron 或错过补跑；ShedLock 已覆盖「单节点执行」；引入 Quartz 增加集群状态同步复杂度 | 3.2、4.8、6.4、DD-06 | 已定 |
+| ADR-002 | 文档族拆分 | ①四份（总/接口/库/部署）②一份大文档 ③1 HLD + 11 DD + 部署 | **③** | 接口与表跟着特性走，避免「一份接口文档 200 页无人维护」；HLD 只留约定与登记中心 | 全文 | 已定（现行族：精炼版 + 本册 + MIG-001） |
+| ADR-003 | 无状态化与状态外置 | ①进程内会话 ②Redis 权威 ③PG 权威 + Redis 加速 | **③** | Redis 权威会带来「Redis 重启 = 全员掉线」，与「会话不丢」冲突；故 PG 为唯一权威，Redis 仅作加速层，其失效只影响性能不影响正确性（验证码除外，失效按明确失败处理）；多副本天然就绪 | 3.3.3、3.7、10.2 | 已定 |
+| ADR-004 | 文件产物存储 | ①本地磁盘 ②PVC ③对象存储 ④抽象 + 可切换 | **④**，默认 PVC | 当前单副本 PVC 足够；抽象后多副本可切对象存储 | 3.8、10.2、DD-11 | 已定（实现可后置） |
+| ADR-005 | ESN 持久化 | ①仅数据库 ②仅文件 ③表 + Secret 副本 | **③** | 需求要求 ESN 不随重装/恢复备份变化；表丢失（空库恢复）时 Secret 可兜底；两者不一致以表为准 | 10.5、DD-08 | 已定 |
+| ADR-006 | 证书到 Nginx 的传导 | ①挂载 Secret + sidecar reload ②Nginx API ③重写配置文件 | **①** | 证书是文件形态，挂载最直接；`nginx -t` 后再 reload 可避免坏配置生效。由 **nginx 容器内的 wrapper**（`tini` + SCC CLI + shell）承担「解密口令 → 写 `ssl_password_file` → `nginx -t` → reload」；**不引入边车**，因为 Pod 内各容器默认不共享 PID 命名空间，边车既看不到也发不了信号给 nginx（发信号还需同 UID 或 `CAP_KILL`，与 PSA restricted 冲突），详见 12.5.2 | 3.4、10.6、12.5.2、DD-07 | 已定（需验证挂载更新延迟） |
+| ADR-007 | SCC 集成与算法可插拔 | ①直接调用 SCC ②自实现算法 ③`CryptoPort` 适配层 | **③** | SCC（seccomponent）是**进程内 SDK**；`CryptoPort` 隔离其 API，便于测试替身、SCC 版本切换与等价实现替换（**不用于国密**，SM2 不做，见 ADR-018） | 3.8、4.6、12.4 | **已被 V0.95 取代**（KMC） |
+| ADR-008 | 数据库选型 | ①PostgreSQL ②MySQL | **PG 15.12** | 部分唯一索引、`ON CONFLICT`、`NULLS NOT DISTINCT`、分区、`SKIP LOCKED` 均原生支持，正好覆盖设计需求 | 4.2、8.4 | 已定 |
+| ADR-009 | 迁移工具归属 | ①OMS 侧 Job ②复用既有平台 ③独立成册 | **①**，是否独立成册待定 | 迁移逻辑与 OMS 数据模型强耦合，外部平台难理解两维授权映射 | 11.12 | 已定（独立成册 MIG-001） |
+| ADR-010 | 平台自监控与 M17 边界 | ①合并 ②完全分离 ③分离 + 可选 webhook 接入 | **③** | M17 是业务告警台账（可清除/屏蔽/上报），Prometheus 是指标监控；合并会让两类语义互相污染 | 3.4、DD-09 | 已定 |
+| ADR-011 | 数据库变更管理 | ①Flyway ②Liquibase ③SQL 脚本 + 自建执行器 | **③** | 已确认决策；代价是自研 8 项能力（4.9），换取对启动模型与脚本执行顺序的完全控制 | 4.9、11.2、11.3 | 已定 |
+| ADR-012 | 跨文档一致性 | ①靠评审 ②靠工具 ③约定 + 唯一属主 + CI 检查 | **③** | 表/接口/错误码/枚举/权限点五类标识各设唯一属主；CI 校验引用与定义一致 | 7.1、8.1、8.5 | 已定 |
+| ADR-013 | 密码算法基线 | ①本期国密 ②本期国际算法 + **保留 SM2 可扩展** ③双栈 | **②** | 本期确认无国密合规要求、无 SM2 使用场景，故不实施；但**后续要能扩展**，因此保留 `CryptoPort` 算法可插拔、`Certificate`/CSR 算法枚举与 Nginx 国密版替换点。代价是本期需维护一层适配与枚举预留（成本低），收益是后续做国密改造不改业务代码 | 4.2、4.6、12.2、12.4、12.5、DD-10 | 已定 |
+| ADR-014 | 口令哈希选型 | ①Argon2id（BC） ②PBKDF2-HMAC-SHA256（SCC） ③bcrypt | **②** | M18 要求敏感数据保护统一经 SCC，而 **SCC 未提供 Argon2id**；PBKDF2-HMAC-SHA256 用高迭代（≥600k）补偿，登录 P95 需压测校准；后续若 SCC 支持更强 KDF 或允许 BC 例外，可平滑迁移（登录成功即重哈希） | 4.2、12.2、DD-01/02/10 | 已定（参数以 V0.95 为准） |
+| ADR-015 | 同集群多实例与命名空间隔离 | ①一集群一实例 ②每命名空间一套（多命名空间并存） ③跨命名空间共享 DB/缓存 | **②** | 客户需在同一集群部署多套 OMS 做环境/租户隔离；命名空间是 K8s 原生的隔离与配额边界；共享有状态资源会导致故障域、权限域与 License/ESN 串号 | 10.9、10.1、12.9、7.6.6 | 已定 |
+| ADR-016 | 日志/告警转储机制 | ①按保留期直接删 ②转储为 zip 后移出主表 ③外部冷存储 | **②** | 审计要求可追溯：出包带 manifest（条数 + SHA-256），既控制主表体积又保留可核对副本；本地保留 10 个，SFTP 可选上传。**转储时不做逐条 MAC 校验**——百万级记录逐条验签的耗时与收益不成比例，记录级 `record_mac` 仍在写入时计算并随包保留，供事后按需抽查 | 5.8、6.4、DD-05、DD-06、DD-09 | 已定（口径见 7.2） |
+| ADR-017 | 证书与 CSR 技术栈 | ①纯 BC（软件密钥）②BC + BCPKCS11 密码令牌 ③OpenSSL CLI | **本期 ①，②为预留** | **本期无硬件密码设备**，用 BC 1.86 完成 X.509/PKCS#10 编解码、证书链校验与软件密钥签名；私钥加密入库、写 Secret 挂载给 Nginx（12.5.1）。**BCPKCS11 与 openssl-pkcs11 的选型结论保留但不启用**：一旦要求「私钥不出硬件」，接入 HSM 时按 ② 实施（Java 侧 BCPKCS11 与 BC 同版本线、API 不跨栈；不采用 SunPKCS11）。启用清单见 4.6，native 交付见 ODI-031 | 4.2、4.3、4.6、12.5、DD-07 | 已定（KMC 体系下保留 HSM 位） |
+| ADR-018 | 私钥不可导出 | ①允许导出（便于搬迁）②不可导出（密码令牌内签名）③导入即托管可导出 | **②** | 私钥可导出等于把系统安全等级降到「文件保护」；本期实现为**接口层承诺**（不提供任何导出入口，只输出 CSR）。备选①的代价是私钥可被复制、无法证明未泄露；备选③与客户自带 PFX 的兼容性最好但违背安全目标。**该约束与算法无关**，将来启用 SM2 时同样适用；SM2 的可扩展性由 ADR-013 承担 | 4.2、4.6、12.5、DD-07 | 已定（目标不变，实现改为接口层承诺） |
+| ADR-019 | Nginx 私钥与口令的存储分发 | ①明文 PEM 进 Secret ②加密 PEM + 口令经瞬时文件送入 ③HSM/PKCS#11 ④NGINX Plus 内存加载 | **②** | Nginx OSS 的口令只有「终端提示」与 `ssl_password_file` 两条来源，容器内无 TTY 故只能用文件；明文 Secret 属长期静态暴露；HSM 本期无硬件；NGINX Plus 需商业授权。②把口令暴露压到**毫秒级窗口且不落节点磁盘**，是当前约束下的最优解 | 12.5.2、10.1、DD-07 | 已定（口令加密改 KMC） |
+| ADR-020 | Nginx 热加载的执行者 | ①边车 + `shareProcessNamespace` ②容器内 wrapper ③initContainer + 重启 ④换证即滚动重启 | **②** | Pod 内各容器默认**不共享 PID 命名空间**，边车看不到也发不了信号给 nginx；即便共享命名空间，发信号还需同 UID 或 `CAP_KILL`，与 PSA restricted 的 `drop: ALL` 冲突。解密口令与 reload 必须与 nginx 同命名空间完成，放进同一容器是代价最小的实现；`tini --`（不带 `-g`）负责信号与僵尸回收，避免 TERM 广播导致 nginx fast shutdown | 12.5.2、10.1、10.6、DD-07 | 已定 |
+| ADR-021 | 静态资源与路由的载体与生效 | ①都打进镜像/重建 Pod ②静态走 PVC + 路由走 ConfigMap ③拆独立 frontend 服务 | **②** | **静态资源不需 reload**：通配 location + 每请求读文件，Job 写完即生效，避免为发布页面而重建 Pod。**路由变更只需 reload**：`nginx -s reload` 由 master 起新 worker、旧 worker 处理完存量请求再退，连接不断；仅 `listen`/`load_module`/镜像/环境变量变更才需重建 Pod。**上游必须 `resolver` + 变量**：直写域名会在配置加载期解析，任一模块后端未就绪即导致整体 `nginx -t` 失败、拖垮全部模块的变更能力。**ConfigMap 由 Helm 预置、模块自维护**：OMS 运行期无需 K8s API 写权限；片段正确性由模块自负，兜底是 `nginx -t` 失败即不 reload。**不拆独立 frontend**：同一信任域下不提升安全性，反而引入跨域、双证书与多一条发布链路 | 7.6.6、7.6.7、10.1 | 已定 |
+| ADR-022 | 数据库可移植性策略 | ①只用 SQL 标准子集 ②允许 PG 特性 + 登记等价路径 ③锁定 PG 不做可移植 | **②** | ①会禁用 `SKIP LOCKED`、`ON CONFLICT`、部分唯一索引、`JSONB`、声明式分区等设计已依赖的能力，代价过大；③与「后续可能换库」冲突。②以**极低成本**保留可替换性：只维护一张登记表、把专有语法收敛到少数 Mapper/端口；**不预先维护多套方言脚本**，换库时再按表改写 | 4.2、8.4、DD-08 | 已定 |
+
+### 7.2 已被取代、修订或闭环的条目
+
+| 编号 | 现行结论 | 依据 |
+| --- | --- | --- |
+| ADR-006 | 机制不变（容器内 wrapper + `tini` 托管、`nginx -t` 后 reload）；**解密后端由 SCC 改为 KMC**，口令仍经 `emptyDir{medium: Memory}` 瞬时落地 | 主文档 3.4.3、4.7 |
+| ADR-007 | 加解密后端由 SCC 改为 **KMC**：`KmcCryptoPort` 实现 `CryptoPort`，主密钥按 KSUser 隔离 | 主文档 3.5（V0.95） |
+| ADR-014 | 口令哈希参数以 **PBKDF2-HMAC-SHA256 / 10000 轮 / 512 bit** 为准，兼容旧哈希原样搬运；理由中的「≥600k」不再适用 | 主文档 4.11（V0.95） |
+| ADR-016 | 一次转储产出**单个 zip**，操作日志与告警同包；配置 SFTP 时整包上传；保留 10 个包 | 主文档 3.3.4、R-07 |
+| ADR-017 / 019 | 证书技术栈仍为 BC 1.86 软件密钥、加密 PEM + 瞬时口令文件；**加密后端改 KMC**；HSM 预留保留 | 主文档 3.4、3.5 |
+| ADR-009 | 已闭环：迁移工具归 OMS 侧，独立成册 `OMS-MIG-001` | 主文档 9.1、MIG-001 |
+| ADR-018 | 目标不变（不提供任何私钥导出）；实现由「密码令牌内生成」改为「接口层承诺 + 密文存储」，集群运维的残余还原能力见主文档 1.2、3.4 | 主文档 1.2、R-08 |
 
 ---
 
@@ -223,6 +565,14 @@
 | O-09 | 客户是否已有公共 CA 证书 | 迁移时证书处置 |
 | O-10 | 是否需要邮件 / 短信通知 | 通知通道实现 |
 | O-11 | 转储后清理主表的执行主体与凭据 | 清理实现与 4.9 的 SA 清单 |
+| O-12 | 用户协议条文缺失时的行为（放行 + 告警 / 阻断登录） | DD-02 协议确认关 |
+| O-13 | 内置账户是否受单账户会话上限约束 | DD-02 登录判定 |
+| O-14 | 重置密码后是否同时要求「下次改密」与「立即失效会话」 | DD-01 / DD-02 |
+| O-15 | 备份恢复脚本的执行者与 K8s RBAC 边界 | DD-06、部署 |
+| O-16 | 告警统计的时间粒度与预聚合策略 | DD-09 统计 |
+| O-17 | 上层页面与 OMS 同源托管的安全边界 | DD-11、7.3 |
+| O-18 | 上层应用作为被备份组件的接入边界 | DD-06、`OMS-INT-001` |
+| O-19 | 多实例对外暴露方式与域名规划 | 部署 |
 
 ### 8.4 需求回写（W，索引主文档 9.3）
 
@@ -230,7 +580,7 @@ W-01…W-10 已在主文档 9.3 登记。本次审计新增的待回写项见 1.
 
 ### 8.5 迁移侧待决（MO）
 
-旧底座团队《旧系统迁移文档》自带 `O-01…O-14` 编号，与本册 8.3 的 `O-01…O-11` 撞车。**迁移侧统一记 `MO-xx`**，对应关系如下。
+旧底座团队《旧系统迁移文档》自带 `O-01…O-14` 编号，与本册 8.3 的 `O-01…O-19` 撞车。**迁移侧统一记 `MO-xx`**，对应关系如下。
 
 | 编号 | 事项 | 责任方 | 状态 |
 | --- | --- | --- | --- |
@@ -250,15 +600,197 @@ W-01…W-10 已在主文档 9.3 登记。本次审计新增的待回写项见 1.
 
 ### 8.6 已落地的设计变更
 
+> 章节号均指主文档（精炼版）；版本号为当时的主文档版本。
+
 | 变更 | 版本 | 说明 |
 | --- | --- | --- |
 | 加解密后端 SCC → KMC | V0.95 | 3.5 整节重写；主密钥由一把改为按 KSUser 隔离的一组；4.15 由「KMC→SCC 重加密」改为「密文原样搬运 + 证书三类处理」 |
-| 授权快照（拉取） | V0.91 | 补 FR-PERM-004，8.6 契约由五个改为六个 |
+| 授权快照（拉取） | V0.91 | 补 FR-PERM-004，主文档 8.6 的契约由五个改为六个 |
 | 转储后清理主体 | V0.90 | 改为待决项 O-11 |
 | 旧产物卷永久保留 | MIG-001 V0.2 | 转储包等旧 PVC 打 `retention=permanent`，任何升级/卸载不得删除；交付附保留卷清单 |
 | `admin_group` 迁移规则 | MIG-001 V0.3 | 具备 `systemAdmin` 者直迁内置系统管理员组并补全资源组；非管理员混入者才建 `UG_ADMIN_FULL` |
 | 密钥体系两场景通用 | V0.96 | 常驻三个 KSUser（新增 `oms`）；`generate` / `adopt` 两模式；Secret 统一 `kmc-<user>` |
 | C-06 / C-07 / C-09 / C-10 | V0.93 | 按追踪矩阵闭环 4 项冲突 |
+
+### 8.7 旧稿 ODI 处置（34 条）
+
+> 旧稿 `ODI-xxx` 已停止新增，处置一次结清：**闭环**的不再跟踪，**转 O-xx** 的进主文档 9.1，**挂起**的在启用 HSM 时重开，**失效/归档**的不再引用。ADR 表内出现的 `ODI-xx` 以本表为准。落点列中 `3.x`/`7.x`/`8.x`/`R-xx`/`0.x` 均指**主文档**（精炼版），`本册 §x` 指本册。
+
+| 编号 | 事项 | 处置 | 落点 / 依据 |
+| --- | --- | --- | --- |
+| ODI-001 | SRS 索引 74 条 vs 分册 77 条 | 闭环 | §1（77 条全覆盖） |
+| ODI-002 | 原型 82 张 vs 实际 101 张 | 闭环 | 0.2（101 张） |
+| ODI-003 | M03 提到角色管理页面，原型无此菜单 | 闭环 | 3.1.5（不单设页面，只读展示） |
+| ODI-004 | 一键收集文案含 ModelEngine | 闭环 | 3.8.2（文案键位化 + 品牌配置） |
+| ODI-005 | 截图 45/46 重号 | 归档 | 原型问题，不影响设计 |
+| ODI-006 | 三权分立是否要求 SYS ∩ SEC 互斥 | 闭环 | 3.1.4（三者两两互斥） |
+| ODI-007 | 用户协议条文缺失时的行为 | 转 O-12 | 9.1 |
+| ODI-008 | 内置账户是否受单账户会话上限约束 | 转 O-13 | 9.1 |
+| ODI-009 | 重置密码后是否同时要求改密与失效会话 | 转 O-14 | 9.1 |
+| ODI-010 | 告警屏蔽是否影响统计 | 闭环 | 3.7.2（既不入统计也不上报） |
+| ODI-011 | 证书巡检周期配置在哪里 | 闭环 | 主文档 3.4.4 + 本册 §9（ConfigMap） |
+| ODI-012 | 服务间证书在页面上是否可见 | 闭环 | 3.4.4（页面只展示 Nginx，共享证书在巡检结果） |
+| ODI-013 | 运行日志「节点范围」在 K8s 下如何映射 | 闭环 | 3.3.5（按组件维度收集） |
+| ODI-014 | 备份恢复脚本的交付形态与执行者 | 转 O-15 | 9.1 |
+| ODI-015 | License 失效信息是否可删 | 闭环 | 3.8.1（不可删，只查/导出） |
+| ODI-016 | 告警统计的时间粒度与预聚合 | 转 O-16 | 9.1 |
+| ODI-017 | 操作日志保留期到期后销毁还是归档 | 闭环 | 主文档 8.7（保留至转储，无销毁） |
+| ODI-018 | 上层业务同步校验的调用量级 | 闭环 | 3.1.3（`/_authz` 缓存）+ 7.6（容量） |
+| ODI-019 | 安全管理员是否可见第三方接入页 | 闭环 | 评审已定「不可见」，SRS M14 §1 与原型已回写 |
+| ODI-020 | SCC 是否需要支持国密 | 闭环 | T-4 / 3.5（本期国际算法，无 SM2） |
+| ODI-021 | SCC 的密钥管理与轮换能力 | 失效 | 已被 KMC 体系取代（3.5） |
+| ODI-022 | 上层页面与 OMS 同源托管的安全边界 | 转 O-17 | 9.1 |
+| ODI-023 | 上层应用与 OMS 的证书如何打通 | 闭环 | 3.4.1（共享服务证书，50 年） |
+| ODI-024 | 上层应用作为被备份组件的接入边界 | 转 O-18 | 9.1 |
+| ODI-025 | 多实例对外暴露方式与域名规划 | 转 O-19 | 9.1 |
+| ODI-026 | 转储后是否从主表删除 | 闭环 | R-07、3.3.4（执行主体见 O-11） |
+| ODI-027 | SFTP 上传范围 | 闭环 | R-07（单 zip 整包上传） |
+| ODI-028 | 保留 10 个的计数口径 | 闭环 | 3.3.4（单 zip，共 10 个） |
+| ODI-029 | HMAC 是否链式 | 闭环 | 3.3.4（包级 manifest，不逐条验签） |
+| ODI-030 | 密码令牌形态 | 挂起 | 本期不启用 HSM（1.2、3.4） |
+| ODI-031 | BCPKCS11 native 库交付 | 挂起 | 同上；启用 HSM 时重开 |
+| ODI-032 | 主密钥（KEK）保管与备份分离 | 闭环 | 3.4.4（主密钥与备份分离存放） |
+| ODI-033 | 证书口令密文放在哪 | 闭环 | 3.4.3（Secret，主密钥保护） |
+| ODI-034 | 瞬时口令文件的残余风险 | 闭环 | 3.4.3（emptyDir tmpfs，已接受） |
+
+---
+
+## 9. 关键配置项
+
+> 只登记**跨域、有默认值、需要评审**的项；完整清单元数据归各 DD 的配置项章节。四类来源优先级：`Secret` > `ConfigMap` > `DB` > `内置默认值`（主文档 3.8.4）。
+
+**对账口径**：旧稿 22 项，删除 4 个与现行设计冲突的项 → **18 项**。废弃项见本节末尾。
+
+| 键 | 默认 | 范围 | 来源 | 生效 | 属主 |
+| --- | --- | --- | --- | --- | --- |
+| `oms.session.idle-timeout-min` | 10 | 5–120 | DB（会话策略） | 新会话立即，既有会话下次判定 | DD-02 |
+| `oms.session.max-per-user` | 10 | 1–50 | DB | 立即（拒绝新登录） | DD-02 |
+| `oms.login.fail-threshold` | 5 | 3–5 | DB（账户策略） | 立即 | DD-02 |
+| `oms.login.lock-minutes` | 10 | 10–30 | DB | 立即 | DD-02 |
+| `oms.pwd.max-age-days` | 90 | 30–999 | DB（密码策略） | 立即 | DD-02 |
+| `oms.pwd.history-count` | 5 | 0–5 | DB | 立即 | DD-02 |
+| `oms.license.check-interval-min` | 60 | ≥5 | **ConfigMap** | 下一轮 | DD-08 |
+| `oms.license.expire-warn-days` | 30 | 1–365 | ConfigMap | 下一轮 | DD-08 |
+| `oms.license.metric-warn-percent` | 90 | 50–100 | ConfigMap | 下一轮 | DD-08 |
+| `oms.backup.retain-count` | 5 | 1–10 | DB（备份计划） | 下次执行 | DD-06 |
+| `oms.cert.expire-warn-days` | 30 | 30–90 | DB（证书） | 立即 | DD-07 |
+| `oms.cert.inspect-interval-min` | 60 | ≥5 | ConfigMap | 下一轮 | DD-07 |
+| `oms.runlog.package-retain-days` | 30 | ≥7 | ConfigMap | 下一轮 | DD-05 |
+| `oms.task.retain-days` | 90 | ≥30 | ConfigMap | 下一轮 | DD-06 |
+| `oms.ratelimit.login-per-account` | 5/min | — | ConfigMap | 下一轮 | DD-02 |
+| `oms.i18n.default-lang` | zh-CN | — | ConfigMap | 重启（或热加载） | DD-11 |
+| `oms.i18n.default-tz` | Asia/Shanghai | — | ConfigMap | 重启 | DD-11 |
+| `oms.logo.max-bytes` | 512KB | — | ConfigMap | 立即 | DD-11 |
+
+> **已废弃并移除**：`oms.ca.auto-renew-days`（证书不自动续签，主文档 3.4）；`oms.oplog.retain-days`（操作日志保留至转储，主文档 8.7）；`oms.alarm.report.enabled`、`oms.alarm.report.min-level`（当前设计为全级别上报、无总开关，C-04 未裁决前不登记）。
+
+> 启动时校验 DB 中的界面可配项是否落在合法范围，越界拒绝启动（主文档 3.8.4）。
+
+## 10. DD 统一骨架（强制章节）
+
+> 每份 DD 必须按这 12 章组织，缺章不进入评审。**先登记再写正文**：本 DD 新增的表、接口、权限点、错误码、配置项，必须先在附录册对应章节有行，否则 CI 与评审都会打回。
+
+| 序 | 章节 | 内容要求 |
+| --- | --- | --- |
+| ① | 目标与范围 | 覆盖什么、不覆盖什么、与其他 DD 的边界 |
+| ② | 需求来源 | FR 清单（逐条编号与名称）、对应 SRS 的异常规则 |
+| ③ | 领域模型与数据设计 | 类图 / ER、**表结构（字段/类型/约束）**、**索引**、枚举引用（只引用附录册 §5） |
+| ④ | 接口设计 | **路径、方法、请求/响应报文、字段、错误码、鉴权要求**、幂等键、分页约定 |
+| ⑤ | 关键流程 | 时序图、状态机（引用或新增 `FIG-DDnn-*`） |
+| ⑥ | 异常与不降级规则 | 逐条对应 SRS 的「异常与规则」表，标注实现位置 |
+| ⑦ | 权限点与菜单/按钮映射 | 本 DD 新增/消费的权限点，引用附录册 §6 |
+| ⑧ | 配置项 | 本 DD 的 ConfigMap / DB 配置项、默认值、取值范围、生效时机；跨域项登记在本册 §9 |
+| ⑨ | 依赖的其他特性 | 依赖的接口与表（与主文档 2.8 一致） |
+| ⑩ | 测试要点 | 正向、边界、异常、权限、并发、幂等 |
+| ⑪ | 待决问题 | `O-xx` 与本 DD 相关条目的对应 |
+| ⑫ | 需求追踪 | FR → 本文章节 → 接口 → 表，双向可查 |
+
+**三条写作约束**：
+
+- **引用而非重定义**：表名与属主以 §3 为准，字段与索引写在 DD；权限点只引用 §6，不另起编码。
+- **接口与错误码**：接口标识在 §2 有行，错误码域在 §4 有属主；DD 里补路径、报文与具体编码。
+- **跨域依赖**：只引用他域 `api`，表只读；写跨越两个 DD 时，走 outbox（3.3.2），不做分布式事务。
+
+---
+
+## 11. 图清单（随 DD 交付）
+
+> HLD 不再编号出图：跨特性视图以精炼版的内联 mermaid 表达（2.1、2.4、3.x、7.2），部署拓扑并入 7.2。本表只登记**随各 DD 交付**的 29 张，编号按文档命名空间化，避免拆册后撞号。
+
+| 图编号 | 所属 DD | 内容 |
+| --- | --- | --- |
+| FIG-DD01-ST-01 | DD-01 | 账户状态机 |
+| FIG-DD01-CLS-01 | DD-01 | 账户与身份模型类图 |
+| FIG-DD02-SEQ-01 | DD-02 | 本地登录（失败锁定/验证码/首登改密/协议） |
+| FIG-DD02-SEQ-02 | DD-02 | 会话续期、过期、剔除与失效 |
+| FIG-DD02-ST-01 | DD-02 | 会话状态机 |
+| FIG-DD03-SEQ-01 | DD-03 | 单点登录（本地会话有效/无效） |
+| FIG-DD03-SEQ-02 | DD-03 | 单点登出（SLO 广播与重试） |
+| FIG-DD03-SEQ-03 | DD-03 | 级联登录与级联登出 |
+| FIG-DD03-SEQ-04 | DD-03 | 外部账号导入 |
+| FIG-DD04-CLS-01 | DD-04 | 授权模型类图 |
+| FIG-DD04-ACT-01 | DD-04 | 权限判定（能力 × 范围） |
+| FIG-DD04-SEQ-01 | DD-04 | 授权变更 → 会话强制过期 |
+| FIG-DD05-SEQ-01 | DD-05 | 操作日志上报（失败暂存补报） |
+| FIG-DD05-SEQ-02 | DD-05 | 运行日志收集任务 |
+| FIG-DD06-CLS-01 | DD-06 | 任务与备份模型 |
+| FIG-DD06-ST-01 | DD-06 | 任务状态机 |
+| FIG-DD06-SEQ-01 | DD-06 | 备份执行与 SFTP 同步 |
+| FIG-DD06-ACT-01 | DD-06 | 数据恢复流程与前置校验 |
+| FIG-DD07-SEQ-01 | DD-07 | 证书导入/覆盖与 CSR |
+| FIG-DD07-SEQ-02 | DD-07 | CA 签发/续期与巡检 |
+| FIG-DD07-ST-01 | DD-07 | 证书状态机 |
+| FIG-DD08-ST-01 | DD-08 | License 状态机 |
+| FIG-DD08-SEQ-01 | DD-08 | License 导入激活与定时检查 |
+| FIG-DD09-CLS-01 | DD-09 | 告警与屏蔽规则模型 |
+| FIG-DD09-ST-01 | DD-09 | 告警状态机 |
+| FIG-DD09-SEQ-01 | DD-09 | 告警接收 → 判级 → 去重 → 屏蔽 → 清除 |
+| FIG-DD09-SEQ-02 | DD-09 | SNMP Trap 上报与重试 |
+| FIG-DD10-SEQ-01 | DD-10 | 加解密调用与密钥轮换 |
+| FIG-DD11-ACT-01 | DD-11 | 菜单/按钮可见性渲染 |
+
+> 合计 **29 张**。DD 可裁剪，但编号不复用；新增图沿用 `FIG-DD<nn>-<类型>-<序号>`。
+
+---
+
+## 12. PostgreSQL 15 能力登记
+
+> 全局定一次，避免各 DD 各写一套。**新增 PG 专有能力时在本表补一行**，写清等价路径（ADR-022）；不预先维护多套方言脚本。
+
+| 能力 | 用途 | 约定 | 注意事项 |
+| --- | --- | --- | --- |
+| 部分唯一索引 | 逻辑删除下的名称唯一 | `CREATE UNIQUE INDEX uk_account_name ON account(name) WHERE deleted_at IS NULL` | 所有「名称可复用」的表统一此写法 |
+| `NULLS NOT DISTINCT`（PG 15+） | 可空列的唯一约束 | `UNIQUE NULLS NOT DISTINCT (group_id, role_id, scope)` | 旧版本需用 `COALESCE` 表达式索引 |
+| `JSONB` | 计量项、可扩展配置、告警详情、outbox 载荷 | `payload jsonb NOT NULL`；查询用 `->>`/`@>`；GIN 索引按需 | 禁止把高频筛选字段塞进 JSONB |
+| `ON CONFLICT` | 幂等写入（预置数据、outbox、计数） | `INSERT ... ON CONFLICT (k) DO UPDATE SET ...` | 幂等脚本的核心手段（主文档 7.4） |
+| `MERGE`（PG 15+） | 复杂幂等同步 | 资源同步、策略批量更新 | 并发下仍需唯一索引兜底 |
+| 声明式分区 | 操作日志、告警 | `PARTITION BY RANGE (occurred_at)`，按月 | 分区键必须在主键中；跨分区唯一约束不可用 |
+| `CREATE INDEX CONCURRENTLY` | 大表加索引 | **不能放在事务里**；执行器须识别并单独提交 | 大表索引脚本用文件名后缀标记（如 `__concurrent.sql`） |
+| `pg_advisory_lock` | 迁移串行化、任务互斥 | `SELECT pg_advisory_lock(hashtext(?))` | 会话级锁，连接池下须同连接加解锁 |
+| `FOR UPDATE SKIP LOCKED` | 任务队列领取 | 主文档 3.6.1 | 高并发下的标准模式 |
+| `timestamptz` | 所有时间列 | 主文档 8.3 | 不用 `timestamp` |
+| `text` + CHECK | 枚举列 | `status text NOT NULL CHECK (status IN (...))` | 不用 PG 原生 ENUM（改值需 DDL） |
+| 行级安全（RLS） | **不使用** | 授权在应用层判定 | RLS 会让 SQL 难以调试，且与「范围下推」重复 |
+
+**数据库可移植性（ADR-022）**：上表能力全部是 PostgreSQL 特性，因此按「**能力登记**」而非「只用标准 SQL」保留可替换性：
+
+| PG 能力 | 其他库的等价路径 | 换库时的工作 |
+| --- | --- | --- |
+| 部分唯一索引 | MySQL 用「生成列 + 唯一索引」；GaussDB 原生支持 | 改写为等价 DDL |
+| `NULLS NOT DISTINCT` | MySQL 8 默认 NULL 不参与唯一；其余库用 `COALESCE` 表达式索引 | 改写为等价 DDL |
+| `JSONB` | MySQL `JSON`、GaussDB `jsonb` | 统一经 MyBatis `TypeHandler` 访问，SQL 中不直接写 `jsonb` 函数 |
+| `ON CONFLICT` / `MERGE` | MySQL `ON DUPLICATE KEY`、Oracle/GaussDB `MERGE` | 换 `UpsertMapper` 的 SQL 实现 |
+| 声明式分区 | MySQL 分区限制多；GaussDB 支持 | 改写分区 DDL；不可用时降级为普通表 + 归档 |
+| `CREATE INDEX CONCURRENTLY` | MySQL `ALGORITHM=INPLACE`；Oracle `ONLINE` | 改写索引 DDL |
+| `pg_advisory_lock` | MySQL `GET_LOCK`、GaussDB 同类函数 | 换 `DbLock` 端口实现 |
+| `FOR UPDATE SKIP LOCKED` | MySQL 8 支持；无支持时用「状态机 + 乐观锁」抢占 | 换任务队列取单 SQL |
+| `timestamptz`、`text + CHECK` | 通用 | 无需处理 |
+
+**约定**（只做低成本的部分）：
+
+- 所有 PG 专有能力**集中在少数 Mapper / 端口**后面，业务代码不直接拼这些语法；
+- 上表是**登记表**：新增能力补行、写等价路径；
+- **不为其他库预先维护方言脚本**——换库时再按本表改写，届时工作量可估算。
 
 ---
 
@@ -266,6 +798,8 @@ W-01…W-10 已在主文档 9.3 登记。本次审计新增的待回写项见 1.
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
+| V1.1 | 2026-11-03 | P2 完成：新增 §8.7 旧稿 ODI 处置（34 条，8 条转 O-12…O-19）、§10 DD 骨架（12 章）、§11 图清单（29 张）、§12 PostgreSQL 能力登记（12 项 + 9 条等价路径）；8.3 待决输入扩到 O-19；配套精炼版 V1.11 |
+| V1.0 | 2026-11-03 | 清单齐备：接口 76、表 46、错误码域、枚举 28、权限点 55 fn + 4 cap、ADR 22、配置项 18；按主文档 V1.10 对账（删 1 增 3 接口、增 2 表、改角色来源、删哨兵点、8 条 ADR 状态标注、删 4 个配置项） |
 | V0.10 | 2026-10-30 | 补记两项落地决策（旧产物卷保留、admin_group 条件式迁移）；主文档 V0.98 澄清 `builtin_locked` 边界 |
 | V0.9 | 2026-10-30 | `OMS-MIG-001` V0.1 建册；MO-20…MO-22 登记（ESN 存放位置、历史数据量、日志 user_id 语义） |
 | V0.8 | 2026-10-30 | MO-15…MO-19 全部定稿：ESN 沿用、历史日志与告警迁入、校验文件用 `.sha`、全面去 Nacos、`root` 保留不挂载 |
