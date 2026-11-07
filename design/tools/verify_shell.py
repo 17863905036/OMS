@@ -2959,8 +2959,8 @@ def main():
               str(s.texts("#crumb .crumb-item")))
         heads = s.js("""return Array.from(document.querySelectorAll('.des-head')).map(function(e){
             return e.innerText.trim().split('\\n')[0];});""")
-        check("页面三块：SNMP 接入配置 / SFTP 配置 / CA 服务器配置",
-              heads == ["SNMP 接入配置", "SFTP 配置", "CA 服务器配置"], str(heads))
+        check("页面四块：SNMP 接入配置 / SFTP 配置 / CA 服务器配置 / SMTP 邮件通知",
+              heads == ["SNMP 接入配置", "SFTP 配置", "CA 服务器配置", "SMTP 邮件通知"], str(heads))
 
         # --- SNMP 接入：列表 ---
         snmpheads = s.texts("table.data thead th")
@@ -3388,13 +3388,103 @@ def main():
               and "10.20.30.40" in s.js("return document.querySelectorAll('.des-card')[1].innerText")
               and "oms-nginx.crt" in s.js("return document.querySelectorAll('.des-card')[1].innerText"))
 
+        # --- SMTP 邮件通知：卡片 ---
+        smtpc = s.js("""return document.querySelectorAll('.des-card')[2].innerText.replace(/\\n/g,' | ');""")
+        check("SMTP 卡片展示 IP / 端口 / 协议 / 发件人 / 收件人 / 匿名认证 / 发送周期 / 语言",
+              "192.168.20.25" in smtpc and "587" in smtpc and "STARTTLS" in smtpc
+              and "oms-alert@example.com" in smtpc and "ops-oncall@example.com" in smtpc
+              and "否" in smtpc and "30 分钟" in smtpc and "中文" in smtpc, smtpc[:120])
+        s.js("document.querySelectorAll('.des-card')[2].scrollIntoView({block:'center'});")
+        time.sleep(0.4)
+        s.shot("91-smtp-card.png")
+        s.click("#btnSmtpEdit"); time.sleep(0.5)
+        check("SMTP 修改抽屉标题与字段带出（发件人/收件人/周期，密码不回显）",
+              s.js("return document.getElementById('drawerTitle').innerText.trim();") == "修改SMTP接入"
+              and s.js("return document.getElementById('smtpFrom').value") == "oms-alert@example.com"
+              and s.js("return document.getElementById('smtpTo').value") == "ops-oncall@example.com"
+              and s.js("return document.getElementById('smtpPeriod').value") == "30"
+              and s.js("return document.getElementById('smtpPwd').value") == ""
+              and s.js("return document.getElementById('smtpPwd').placeholder") == "不修改请留空")
+        check("匿名认证为「否」时显示发件人密码字段",
+              s.js("return document.getElementById('smtpAnonymous').value") == "no"
+              and s.js("return !!document.getElementById('smtpPwd')"))
+        s.js("document.getElementById('drawerBody').scrollTop = 0;")
+        time.sleep(0.3)
+        s.shot("90-smtp-drawer.png")
+        # 切到「是」：密码字段隐藏；切回「否」：重新出现
+        s.js("""var a=document.getElementById('smtpAnonymous');a.value='yes';
+                a.dispatchEvent(new Event('change',{bubbles:true}));""")
+        time.sleep(0.4)
+        check("匿名认证选「是」时隐藏发件人密码字段",
+              not s.js("return !!document.getElementById('smtpPwd')"))
+        s.js("""var a2=document.getElementById('smtpAnonymous');a2.value='no';
+                a2.dispatchEvent(new Event('change',{bubbles:true}));""")
+        time.sleep(0.4)
+        check("匿名认证切回「否」时密码字段恢复",
+              s.js("return !!document.getElementById('smtpPwd')"))
+        s.js("""function sp(id,v){var e=document.getElementById(id);e.value=v;
+                  e.dispatchEvent(new Event('input',{bubbles:true}));}
+                sp('smtpPeriod','0');""")
+        time.sleep(0.3)
+        s.click("#drawerSubmit"); time.sleep(0.4)
+        check("发送周期 0 被拒（1-1440）",
+              "1-1440" in s.js("""return document.querySelector('[data-field="smtpPeriod"] .f-error').innerText;"""))
+        s.js("""function sp2(id,v){var e=document.getElementById(id);e.value=v;
+                  e.dispatchEvent(new Event('input',{bubbles:true}));}
+                sp2('smtpPeriod','15');sp2('smtpFrom','oms-alert2@example.com');""")
+        time.sleep(0.3)
+        s.click("#drawerSubmit"); time.sleep(0.6)
+        check("SMTP 保存成功，卡片同步更新发件人与发送周期",
+              s.js("return document.getElementById('drawer').hidden")
+              and "oms-alert2@example.com" in s.js("return document.querySelectorAll('.des-card')[2].innerText")
+              and "15 分钟" in s.js("return document.querySelectorAll('.des-card')[2].innerText"))
+        s.click("#btnSmtpToggle"); time.sleep(0.6)
+        check("停用 SMTP 通知后卡片状态为禁用",
+              "禁用" in s.js("return document.querySelectorAll('.des-card')[2].innerText"))
+        s.click("#btnSmtpToggle"); time.sleep(0.5)
+        # 删除 → 空态 → 重新配置
+        s.click("#btnSmtpDelete"); time.sleep(0.5)
+        check("删除 SMTP 接入有二次确认并提示影响",
+              s.js("return document.getElementById('modalTitle').innerText.trim();") == "删除 SMTP 接入"
+              and "不再发送告警邮件" in s.js("return document.getElementById('modalBody').innerText"))
+        s.js("document.getElementById('modalConfirm').click();"); time.sleep(0.6)
+        check("删除后 SMTP 为空态，入口变为「配置SMTP接入」",
+              "尚未配置 SMTP 邮件服务器" in s.js("return document.querySelectorAll('.des-card')[2].innerText")
+              and s.js("return document.getElementById('btnSmtpEdit').innerText.trim();") == "配置SMTP接入")
+        s.click("#btnSmtpEdit"); time.sleep(0.5)
+        check("创建 SMTP 表单为空，端口默认 587、协议 STARTTLS、周期 30",
+              s.js("return document.getElementById('smtpIp').value") == ""
+              and s.js("return document.getElementById('smtpPort').value") == "587"
+              and s.js("return document.getElementById('smtpProtocol').value") == "starttls"
+              and s.js("return document.getElementById('smtpPeriod').value") == "30")
+        s.click("#drawerSubmit"); time.sleep(0.4)
+        check("创建 SMTP 时 IP/发件人/收件人/密码 必填（端口已有默认值）",
+              set(s.js("""return Array.from(document.querySelectorAll('#drawerBody .f-field.has-error'))
+                            .map(function(e){return e.getAttribute('data-field');});"""))
+              >= {"smtpIp", "smtpFrom", "smtpTo", "smtpPwd"},
+              str(s.js("""return Array.from(document.querySelectorAll('#drawerBody .f-field.has-error'))
+                            .map(function(e){return e.getAttribute('data-field');});""")))
+        s.js("""function sp3(id,v){var e=document.getElementById(id);e.value=v;
+                  e.dispatchEvent(new Event('input',{bubbles:true}));}
+                sp3('smtpIp','192.168.20.26');sp3('smtpPort','465');
+                sp3('smtpFrom','oms@example.com');sp3('smtpTo','ops@example.com');
+                sp3('smtpPwd','Mail@12345');sp3('smtpPeriod','10');""")
+        s.js("""var pr=document.getElementById('smtpProtocol');pr.value='ssl';
+                pr.dispatchEvent(new Event('change',{bubbles:true}));""")
+        time.sleep(0.4)
+        s.click("#drawerSubmit"); time.sleep(0.6)
+        check("补齐必填后 SMTP 接入成功（卡片恢复）",
+              s.js("return document.getElementById('drawer').hidden")
+              and "192.168.20.26" in s.js("return document.querySelectorAll('.des-card')[2].innerText")
+              and "SSL/TLS" in s.js("return document.querySelectorAll('.des-card')[2].innerText"))
+
         # --- 英文态 ---
         s.click('.lang-btn[data-lang="en-US"]')
         s.go("#/settings/integration")
-        check("英文态：三块标题与 SNMP 表头均本地化",
+        check("英文态：四块标题与 SNMP 表头均本地化",
               s.js("""return Array.from(document.querySelectorAll('.des-head')).map(function(e){
                         return e.innerText.trim().split('\\n')[0];}).join('|');""")
-                  == "SNMP Access|SFTP Configuration|CA Server Configuration"
+                  == "SNMP Access|SFTP Configuration|CA Server Configuration|SMTP Mail Notification"
               and s.texts("table.data thead th") == ["Name", "SNMP Version", "IP Address", "Port",
                                                      "Reported Data Type", "Engine ID", "Status",
                                                      "Actions"],

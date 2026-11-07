@@ -1891,7 +1891,7 @@
 
       /* ---- 第三方接入（M14 第三方接入） ---- */
       intTitle: '第三方接入',
-      intSub: 'OMS 与外部基础设施的统一接入通道：SNMP 告警上报、SFTP 文件传输与 CA 证书签发（M14）',
+      intSub: 'OMS 与外部基础设施的统一接入通道：SNMP 告警上报、SFTP 文件传输、CA 证书签发与 SMTP 邮件通知（M14）',
       intColIp: 'IP地址',
       intColPort: '端口',
       intColUser: '用户名',
@@ -2029,6 +2029,53 @@
       toastCaCreated: 'CA 服务器接入已保存（原型演示）',
       toastCaSaved: 'CA 服务器接入已更新（原型演示）',
       toastCaDeleted: 'CA 服务器接入已删除（原型演示）',
+
+      /* SMTP 邮件通知（M14 FR-3RD-004） */
+      smtpCard: 'SMTP 邮件通知',
+      smtpCreate: '配置SMTP接入',
+      smtpCreateTitle: '配置SMTP接入',
+      smtpEditTitle: '修改SMTP接入',
+      smtpEditSub: '告警邮件通道：服务器、发件人/收件人、匿名认证、重发抑制周期与语言（FR-3RD-004）',
+      smtpFormNote: '启用通知后，告警按配置发送邮件；同一告警在发送周期内不重复发送（FR-3RD-004）',
+      smtpNote: 'SMTP 接入全局唯一；停用通知后不再发送任何告警邮件（FR-3RD-004）',
+      smtpEnabled: '是否启用通知',
+      smtpEnabledHint: '关闭后不发送任何告警邮件，配置保留，可随时重新启用',
+      smtpProtocol: '协议',
+      smtpProtoStarttls: 'STARTTLS',
+      smtpProtoSsl: 'SSL/TLS',
+      smtpProtoPlain: '明文',
+      smtpProtocolHint: '协议需与端口匹配：SSL/TLS 通常为 465，STARTTLS/明文通常为 25 或 587',
+      smtpPortHint: '默认 587；SSL/TLS 常用 465，范围 1-65535',
+      smtpFrom: '发送邮箱地址',
+      smtpFromPh: '请输入发件人邮箱地址',
+      smtpFromHint: '作为邮件发件人（From）',
+      smtpTo: '接收邮箱',
+      smtpToPh: '请输入接收告警的邮箱地址',
+      smtpToHint: '告警邮件的收件人（To），当前只支持一个',
+      smtpAnonymous: '匿名认证',
+      smtpAnonYes: '是',
+      smtpAnonNo: '否',
+      smtpAnonymousHint: '选「否」时需填写发件人密码；认证用户名即发送邮箱地址',
+      smtpPwd: '发件人密码',
+      smtpPwdPh: '请输入发件人密码',
+      smtpPwdHint: '密码加密保存、查看不回显；修改时留空表示不修改',
+      smtpPeriod: '发送周期（分钟）',
+      smtpPeriodHint: '1-1440；同一告警在周期内重复发生不重复发送，超过周期后可再次发送',
+      smtpLang: '邮件内容语言',
+      smtpLangHint: '只影响邮件主题与正文，不影响页面语言',
+      smtpPeriodValue: '{n} 分钟',
+      smtpUpdatedAt: '最近更新',
+      smtpNotConfigured: '尚未配置 SMTP 邮件服务器，配置后告警将以邮件方式通知',
+      smtpEmptyNote: 'SMTP 接入用于把告警发送到值班邮箱（FR-3RD-004）',
+      smtpDeleteTitle: '删除 SMTP 接入',
+      smtpDeleteBody: '确认删除当前 SMTP 接入？删除后不再发送告警邮件。',
+      smtpDeleteHint: '已发送的邮件不受影响；需要时可重新配置（FR-3RD-004）',
+      toastSmtpCreated: 'SMTP 接入已保存（原型演示）',
+      toastSmtpSaved: 'SMTP 接入已更新（原型演示）',
+      toastSmtpDeleted: 'SMTP 接入已删除（原型演示）',
+      toastSmtpOn: 'SMTP 邮件通知已启用（原型演示）',
+      toastSmtpOff: 'SMTP 邮件通知已停用（原型演示）',
+      errSmtpPeriod: '发送周期需为 1-1440 的整数',
 
       /* ---- 告警列表（M17 告警管理） ---- */
       almTitle: '告警列表',
@@ -2770,7 +2817,7 @@
 
       /* ---- Integrations (M14) ---- */
       intTitle: 'Integrations',
-      intSub: 'Unified channels to external infrastructure: SNMP alarm reporting, SFTP file transfer and CA certificate issuance (M14)',
+      intSub: 'Unified channels to external infrastructure: SNMP alarm reporting, SFTP file transfer, CA certificate issuance and SMTP mail notification (M14)',
       intColIp: 'IP Address',
       intColPort: 'Port',
       intColUser: 'User Name',
@@ -2908,6 +2955,53 @@
       toastCaCreated: 'CA server access saved (prototype)',
       toastCaSaved: 'CA server access updated (prototype)',
       toastCaDeleted: 'CA server access deleted (prototype)',
+
+      /* SMTP mail notification (M14 FR-3RD-004) */
+      smtpCard: 'SMTP Mail Notification',
+      smtpCreate: 'Configure SMTP Access',
+      smtpCreateTitle: 'Configure SMTP Access',
+      smtpEditTitle: 'Edit SMTP Access',
+      smtpEditSub: 'Alarm mail channel: server, sender/recipient, anonymous auth, resend suppression and language (FR-3RD-004)',
+      smtpFormNote: 'When notification is on, alarms are mailed; repeated alarms are suppressed within the send period (FR-3RD-004)',
+      smtpNote: 'Only one SMTP access is allowed; disabling notification stops all alarm mails (FR-3RD-004)',
+      smtpEnabled: 'Enable notification',
+      smtpEnabledHint: 'When off, no alarm mail is sent and the configuration is kept',
+      smtpProtocol: 'Protocol',
+      smtpProtoStarttls: 'STARTTLS',
+      smtpProtoSsl: 'SSL/TLS',
+      smtpProtoPlain: 'Plaintext',
+      smtpProtocolHint: 'Protocol must match the port: SSL/TLS is usually 465; STARTTLS/plaintext usually 25 or 587',
+      smtpPortHint: 'Default 587; SSL/TLS usually uses 465; range 1-65535',
+      smtpFrom: 'Sender Address',
+      smtpFromPh: 'Enter the sender mailbox',
+      smtpFromHint: 'Used as the From address',
+      smtpTo: 'Recipient Address',
+      smtpToPh: 'Enter the mailbox that receives alarms',
+      smtpToHint: 'The To address of alarm mails; only one recipient is supported',
+      smtpAnonymous: 'Anonymous Authentication',
+      smtpAnonYes: 'Yes',
+      smtpAnonNo: 'No',
+      smtpAnonymousHint: 'When No, enter the sender password; the auth user is the sender address',
+      smtpPwd: 'Sender Password',
+      smtpPwdPh: 'Enter the sender password',
+      smtpPwdHint: 'Stored encrypted and never echoed; leave blank to keep unchanged',
+      smtpPeriod: 'Send Period (minutes)',
+      smtpPeriodHint: '1-1440; repeated alarms are not resent within the period, but can be sent again after it',
+      smtpLang: 'Mail Content Language',
+      smtpLangHint: 'Affects only mail subject and body, not the UI language',
+      smtpPeriodValue: '{n} min',
+      smtpUpdatedAt: 'Last Updated',
+      smtpNotConfigured: 'No SMTP mail server configured yet; alarms can be mailed after configuration',
+      smtpEmptyNote: 'SMTP access sends alarms to the on-call mailbox (FR-3RD-004)',
+      smtpDeleteTitle: 'Delete SMTP Access',
+      smtpDeleteBody: 'Delete the current SMTP access? Alarm mails will stop.',
+      smtpDeleteHint: 'Sent mails are unaffected; you can configure it again later (FR-3RD-004)',
+      toastSmtpCreated: 'SMTP access saved (prototype)',
+      toastSmtpSaved: 'SMTP access updated (prototype)',
+      toastSmtpDeleted: 'SMTP access removed (prototype)',
+      toastSmtpOn: 'SMTP mail notification enabled (prototype)',
+      toastSmtpOff: 'SMTP mail notification disabled (prototype)',
+      errSmtpPeriod: 'Send period must be an integer between 1 and 1440',
 
       /* ---- Alarm list (M17) ---- */
       almTitle: 'Alarms',
@@ -3278,6 +3372,8 @@
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.4"/><path d="M12 7.8h.01"/>',
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>' +
          '<circle cx="12" cy="12" r="3.2"/>',
+    mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/>' +
+          '<path d="m4.5 7 7.5 6 7.5-6"/>',
     eyeOff: '<path d="M4 4.5 20 20.5"/><path d="M9.7 5.9A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 ' +
             '6.5a17 17 0 0 1-3.3 4"/><path d="M6.3 7.9A16.8 16.8 0 0 0 2.5 12S6 18.5 12 18.5c1.3 0 ' +
             '2.5-.3 3.5-.8"/><path d="M10.2 10.4a2.6 2.6 0 0 0 3.5 3.6"/>'
@@ -4823,7 +4919,7 @@
   }
 
   /* ===================== 第三方接入（M14 第三方接入） =====================
-     页面三块：SNMP 接入（可多条通道）/ SFTP 接入（全局唯一）/ CA 服务器接入（全局唯一）。
+     页面四块：SNMP 接入（可多条通道）/ SFTP 接入（全局唯一）/ CA 服务器接入（全局唯一）/ SMTP 邮件通知（全局唯一）。
      - SFTP 是全局唯一连接：系统备份页的「远程备份」直接读取本页配置，不重复配置（M10）
      - CA 服务器供 M13 证书管理的 Nginx 对外证书签发与续约使用
      - 三块均由系统管理员维护；安全管理员无本页入口（评审确认，安全管理员不负责 CA 对接） */
@@ -4913,6 +5009,33 @@
     var f = CA.configured && CA.files[kind];
     return f ? f.name + ' · ' + f.size : '';
   }
+
+  /* ---------- SMTP 邮件通知（FR-3RD-004，全局唯一） ---------- */
+  var SMTP_PROTOCOLS = [
+    { id: 'starttls', key: 'smtpProtoStarttls' },
+    { id: 'ssl',      key: 'smtpProtoSsl' },
+    { id: 'plain',    key: 'smtpProtoPlain' }
+  ];
+  var SMTP_ANON = [{ id: 'yes', key: 'smtpAnonYes' }, { id: 'no', key: 'smtpAnonNo' }];
+  var SMTP = {
+    configured: true,
+    enabled: true,
+    host: '192.168.20.25', port: '587', protocol: 'starttls',
+    from: 'oms-alert@example.com', to: 'ops-oncall@example.com',
+    anonymous: false, pwdSet: true,
+    period: 30, lang: 'zh-CN',
+    updatedAt: '2026-10-20 10:00:00'
+  };
+  function smtpProtocolName(s) {
+    var p = SMTP_PROTOCOLS.filter(function (x) { return x.id === s.protocol; })[0];
+    return p ? t(p.key) : s.protocol;
+  }
+  function smtpLangName(s) {
+    var l = SNMP_LANGS.filter(function (x) { return x.id === s.lang; })[0];
+    return l ? t(l.key) : s.lang;
+  }
+  function smtpAnonName(s) { return t(s.anonymous ? 'smtpAnonYes' : 'smtpAnonNo'); }
+  function emailOk(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || '')); }
 
   /* ---------- 地址格式 ---------- */
   function ipv4Ok(s) {
@@ -5095,6 +5218,53 @@
       '</div>';
   }
 
+  /* ---------- SMTP 邮件通知：卡片 ---------- */
+  function smtpCardHTML() {
+    if (!SMTP.configured) {
+      return '<section class="des-card labels-wide">' +
+        '<div class="des-head">' + icon('mail') + t('smtpCard') +
+          '<span class="des-head-extra">' + statusBadge(false) + '</span></div>' +
+        '<div style="padding:14px"><div class="scope-empty">' + t('smtpNotConfigured') +
+          '</div></div>' +
+        '</section>' +
+        '<div class="action-bar">' +
+          '<span class="bar-note">' + t('smtpEmptyNote') + '</span>' +
+          '<button type="button" class="btn btn-primary" id="btnSmtpEdit">' + icon('plus') +
+            t('smtpCreate') + '</button>' +
+        '</div>';
+    }
+    return '<section class="des-card labels-wide">' +
+      '<div class="des-head">' + icon('mail') + t('smtpCard') +
+        '<span class="des-head-extra">' + statusBadge(SMTP.enabled) + '</span></div>' +
+      '<div class="des-row"><dt>' + t('intColIp') + '</dt><dd class="des-mono">' +
+        esc(SMTP.host) + '</dd></div>' +
+      '<div class="des-row"><dt>' + t('intColPort') + '</dt><dd class="des-mono">' +
+        esc(SMTP.port) + '</dd></div>' +
+      '<div class="des-row"><dt>' + t('smtpProtocol') + '</dt><dd>' +
+        esc(smtpProtocolName(SMTP)) + '</dd></div>' +
+      '<div class="des-row"><dt>' + t('smtpFrom') + '</dt><dd class="des-mono">' +
+        esc(SMTP.from) + '</dd></div>' +
+      '<div class="des-row"><dt>' + t('smtpTo') + '</dt><dd class="des-mono">' +
+        esc(SMTP.to) + '</dd></div>' +
+      '<div class="des-row"><dt>' + t('smtpAnonymous') + '</dt><dd>' +
+        esc(smtpAnonName(SMTP)) + '</dd></div>' +
+      '<div class="des-row"><dt>' + t('smtpPeriod') + '</dt><dd>' +
+        tf('smtpPeriodValue', { n: SMTP.period }) + '</dd></div>' +
+      '<div class="des-row"><dt>' + t('smtpLang') + '</dt><dd>' +
+        esc(smtpLangName(SMTP)) + '</dd></div>' +
+      '<div class="des-row"><dt>' + t('smtpUpdatedAt') + '</dt><dd class="des-mono">' +
+        esc(SMTP.updatedAt || '—') + '</dd></div>' +
+      '</section>' +
+      '<div class="action-bar">' +
+        '<span class="bar-note">' + t('smtpNote') + '</span>' +
+        '<button type="button" class="btn" id="btnSmtpEdit">' + t('ruleEdit') + '</button>' +
+        '<button type="button" class="btn" id="btnSmtpToggle">' +
+          t(SMTP.enabled ? 'ruleOff' : 'ruleOn') + '</button>' +
+        '<button type="button" class="btn btn-danger" id="btnSmtpDelete">' +
+          t('ruleDelete') + '</button>' +
+      '</div>';
+  }
+
   function renderIntegrationPage() {
     /* 三块（SNMP / SFTP / CA）统一由系统管理员维护；
        安全管理员无本页访问入口（菜单不可见，直达回落首页） */
@@ -5106,7 +5276,7 @@
         '</div>' +
       '</div>' +
       snmpCardHTML() + sftpCardHTML() +
-      caCardHTML();
+      caCardHTML() + smtpCardHTML();
     syncProtoSftp();
     bindIntegrationPage();
   }
@@ -5139,6 +5309,15 @@
     });
     if ($('btnCaDelete')) $('btnCaDelete').addEventListener('click', function () {
       openCaDeleteModal();
+    });
+    if ($('btnSmtpEdit')) $('btnSmtpEdit').addEventListener('click', function () {
+      openSmtpDrawer();
+    });
+    if ($('btnSmtpToggle')) $('btnSmtpToggle').addEventListener('click', function () {
+      toggleSmtp(!SMTP.enabled);
+    });
+    if ($('btnSmtpDelete')) $('btnSmtpDelete').addEventListener('click', function () {
+      openSmtpDeleteModal();
     });
   }
 
@@ -5322,6 +5501,55 @@
         CA.host = ''; CA.port = ''; CA.path = ''; CA.files = {};
         renderIntegrationPage();
         toast(t('toastCaDeleted'), 'ok');
+      }
+    });
+  }
+
+  /* ---------- SMTP 邮件通知：抽屉 / 启停 / 删除 ---------- */
+  function openSmtpDrawer() {
+    var draft = SMTP.configured
+      ? { enabled: SMTP.enabled, host: SMTP.host, port: SMTP.port, protocol: SMTP.protocol,
+          from: SMTP.from, to: SMTP.to, anonymous: SMTP.anonymous ? 'yes' : 'no',
+          pwd: '', period: String(SMTP.period), lang: SMTP.lang }
+      : { enabled: true, host: '', port: '587', protocol: 'starttls',
+          from: '', to: '', anonymous: 'no', pwd: '', period: '30', lang: 'zh-CN' };
+    openDrawer('smtpedit', null, {
+      smtp: draft,
+      titleKey: SMTP.configured ? 'smtpEditTitle' : 'smtpCreateTitle'
+    });
+  }
+  function syncSmtpDraft() {
+    var d = drawerState.smtp;
+    if (!d) return;
+    d.host = val('smtpIp');
+    d.port = val('smtpPort');
+    d.protocol = val('smtpProtocol');
+    d.from = val('smtpFrom');
+    d.to = val('smtpTo');
+    d.anonymous = val('smtpAnonymous');
+    d.pwd = $('smtpPwd') ? val('smtpPwd') : '';
+    d.period = val('smtpPeriod');
+    d.lang = val('smtpLang');
+  }
+  function toggleSmtp(on) {
+    SMTP.enabled = on;
+    renderIntegrationPage();
+    toast(t(on ? 'toastSmtpOn' : 'toastSmtpOff'), on ? 'ok' : 'info');
+  }
+  function openSmtpDeleteModal() {
+    openConfirmModal({
+      title: t('smtpDeleteTitle'),
+      bodyHTML: '<p>' + t('smtpDeleteBody') + '</p>' +
+        '<p class="f-hint">' + t('smtpDeleteHint') + '</p>',
+      confirmText: t('ruleDelete'),
+      danger: true,
+      onConfirm: function () {
+        SMTP.configured = false;
+        SMTP.enabled = false;
+        SMTP.host = ''; SMTP.port = ''; SMTP.from = ''; SMTP.to = '';
+        SMTP.pwdSet = false;
+        renderIntegrationPage();
+        toast(t('toastSmtpDeleted'), 'ok');
       }
     });
   }
@@ -7171,7 +7399,9 @@
     sftpedit:   { title: 'sftpCreateTitle', sub: 'sftpEditSub', submit: 'btnSave',
                   note: 'sftpFormNote', wide: true, extra: 'sftpTestConn' },
     caedit:     { title: 'caCreateTitle', sub: 'caEditSub', submit: 'btnSave',
-                  note: 'caFormNote', wide: true }
+                  note: 'caFormNote', wide: true },
+    smtpedit:   { title: 'smtpCreateTitle', sub: 'smtpEditSub', submit: 'btnSave',
+                  note: 'smtpFormNote', wide: true }
   };
 
   function openDrawer(mode, account, seed) {
@@ -7460,6 +7690,43 @@
         upField('key', 'caFileKey', { required: true }) +
         fField('caKeyPwd', 'caKeyPwd', { required: !CA.configured, type: 'password',
                ph: t(CA.configured ? 'pwdKeepPh' : 'caKeyPwdPh'), hint: 'caKeyPwdHint' });
+    }
+
+    /* ---------- 第三方接入（M14）：SMTP 邮件通知（全局唯一） ---------- */
+    if (drawerState.mode === 'smtpedit') {
+      var smtp = drawerState.smtp || {};
+      return '<div class="f-field" data-field="smtpEnabled">' +
+          '<label class="f-label">' + t('smtpEnabled') + '</label>' +
+          switchHTML('smtpEnabledSw', !!smtp.enabled, smtp.enabled ? 'swOn' : 'swOff') +
+          '<p class="f-hint">' + t('smtpEnabledHint') + '</p>' +
+        '</div>' +
+        '<div class="f-grid2">' +
+          fField('smtpIp', 'intColIp', { required: true, ph: t('intIpPh'), value: smtp.host,
+                 hint: 'intIpHint' }) +
+          fField('smtpPort', 'intColPort', { required: true, value: smtp.port,
+                 hint: 'smtpPortHint' }) +
+        '</div>' +
+        fField('smtpProtocol', 'smtpProtocol', { required: true, type: 'select',
+               options: selectOptions(SMTP_PROTOCOLS, smtp.protocol),
+               hint: 'smtpProtocolHint' }) +
+        fField('smtpFrom', 'smtpFrom', { required: true, ph: t('smtpFromPh'), value: smtp.from,
+               hint: 'smtpFromHint' }) +
+        fField('smtpTo', 'smtpTo', { required: true, ph: t('smtpToPh'), value: smtp.to,
+               hint: 'smtpToHint' }) +
+        fField('smtpAnonymous', 'smtpAnonymous', { required: true, type: 'select',
+               options: selectOptions(SMTP_ANON, smtp.anonymous),
+               hint: 'smtpAnonymousHint' }) +
+        (smtp.anonymous === 'no'
+          ? fField('smtpPwd', 'smtpPwd', { required: !SMTP.configured || !SMTP.pwdSet,
+                   type: 'password',
+                   ph: t(SMTP.pwdSet ? 'pwdKeepPh' : 'smtpPwdPh'), hint: 'smtpPwdHint' })
+          : '') +
+        '<div class="f-grid2">' +
+          fField('smtpPeriod', 'smtpPeriod', { required: true, value: smtp.period,
+                 hint: 'smtpPeriodHint' }) +
+          fField('smtpLang', 'smtpLang', { required: true, type: 'select',
+                 options: selectOptions(SNMP_LANGS, smtp.lang), hint: 'smtpLangHint' }) +
+        '</div>';
     }
 
     if (drawerState.mode === 'ugcreate' || drawerState.mode === 'rgcreate' ||
@@ -8123,6 +8390,28 @@
       });
       return;
     }
+    if (drawerState.mode === 'smtpedit') {
+      var smsw = $('smtpEnabledSw');
+      if (smsw) {
+        smsw.addEventListener('click', function () {
+          var on = !smsw.classList.contains('is-on');
+          smsw.classList.toggle('is-on', on);
+          smsw.setAttribute('aria-checked', String(on));
+          smsw.querySelector('.switch-label').textContent = t(on ? 'swOn' : 'swOff');
+          drawerState.smtp.enabled = on;
+        });
+      }
+      var anon = $('smtpAnonymous');
+      if (anon) {
+        anon.addEventListener('change', function () {
+          syncSmtpDraft();                 // 切换匿名认证要重绘：选「否」才显示发件人密码
+          drawerState.smtp.anonymous = anon.value;
+          renderDrawer();
+        });
+      }
+      return;
+    }
+
     if (drawerState.mode === 'sftpedit') {
       /* 任一字段改动后都需重新测试：清掉测试结果，并按测试状态控制保存按钮 */
       $('drawerBody').querySelectorAll('.f-input').forEach(function (el) {
@@ -8390,6 +8679,28 @@
       if (!drawerState.certFiles.key) e['up-key'] = 'errKeyFile';
       if (!CA.configured && !val('caKeyPwd')) e.caKeyPwd = 'errRequired';
     }
+    if (m === 'smtpedit') {
+      var smv = val('smtpIp');
+      if (!smv) e.smtpIp = 'errRequired';
+      else if (!ipOk(smv)) e.smtpIp = 'errIpFormat';
+      var smp = val('smtpPort');
+      if (!smp) e.smtpPort = 'errRequired';
+      else if (!portOk(smp)) e.smtpPort = 'errSnmpPort';
+      var smf = val('smtpFrom');
+      if (!smf) e.smtpFrom = 'errRequired';
+      else if (!emailOk(smf)) e.smtpFrom = 'errEmail';
+      var smt = val('smtpTo');
+      if (!smt) e.smtpTo = 'errRequired';
+      else if (!emailOk(smt)) e.smtpTo = 'errEmail';
+      var smd = drawerState.smtp || {};
+      if (smd.anonymous === 'no' && (!SMTP.configured || !SMTP.pwdSet) && !val('smtpPwd')) {
+        e.smtpPwd = 'errRequired';
+      }
+      var smper = val('smtpPeriod'), smn = Number(smper);
+      if (smper === '' || isNaN(smn) || String(smn) !== smper || smn < 1 || smn > 1440) {
+        e.smtpPeriod = 'errSmtpPeriod';
+      }
+    }
     drawerState.errors = e;
     if (Object.keys(e).length) { showErrors(); return false; }
     return true;
@@ -8463,6 +8774,26 @@
       closeDrawer();
       renderIntegrationPage();
       toast(t(wasCa ? 'toastCaSaved' : 'toastCaCreated'), 'ok');
+      return;
+    }
+
+    if (m === 'smtpedit') {
+      syncSmtpDraft();
+      var smd2 = drawerState.smtp;
+      var wasSmtp = SMTP.configured;
+      SMTP.configured = true;
+      SMTP.enabled = !!smd2.enabled;
+      SMTP.host = smd2.host; SMTP.port = smd2.port; SMTP.protocol = smd2.protocol;
+      SMTP.from = smd2.from; SMTP.to = smd2.to;
+      SMTP.anonymous = smd2.anonymous === 'yes';
+      if (SMTP.anonymous) SMTP.pwdSet = false;
+      else if (smd2.pwd) SMTP.pwdSet = true;
+      SMTP.period = Number(smd2.period);
+      SMTP.lang = smd2.lang;
+      SMTP.updatedAt = fmtDateTimeSec(new Date());
+      closeDrawer();
+      renderIntegrationPage();
+      toast(t(wasSmtp ? 'toastSmtpSaved' : 'toastSmtpCreated'), 'ok');
       return;
     }
 
