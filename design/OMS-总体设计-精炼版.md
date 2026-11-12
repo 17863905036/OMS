@@ -3,7 +3,7 @@
 | 项目 | 内容 |
 | --- | --- |
 | 文档编号 | OMS-HLD-001（评审版） |
-| 版本 | V1.17（评审稿） |
+| 版本 | V1.27（评审稿） |
 | 编写日期 | 2026-10-27 |
 | 读者 | 评审人、架构师 |
 | 上游依据 | `docs/requirements/OMS-需求规格说明书.md` 及 18 个模块分册（79 条 FR） |
@@ -33,9 +33,9 @@ OMS 是**统一运维管理底座**：向上层业务系统提供账户与身份
 | --- | --- | --- |
 | 需求模块 / FR | 18 / 79 | 全部有唯一 DD 归属，无孤儿需求 |
 | 详细设计文档 | 11 份 | DD-01…DD-11，按领域分组，接口与建表随特性走 |
-| 数据表 | 47 张 | 每张表有唯一属主 DD，跨域只可引用 |
-| 对外接口 | 78 个 | 按域分命名空间，登记在附录册 |
-| 架构决策 | 22 条 | 全部「已定」，3 条带预留扩展路径 |
+| 数据表 | 48 张 | 每张表有唯一属主 DD，跨域只可引用 |
+| 对外接口 | 80 个 | 按域分命名空间，登记在附录册 |
+| 架构决策 | 24 条 | 全部「已定」，4 条带预留扩展路径 |
 | 定时任务 | 20 项 | 进程内调度；分钟级任务用 ShedLock，秒级任务不加分布式锁 |
 | 原型状态截图 | 101 张 | 作为交互与文案依据 |
 
@@ -48,7 +48,7 @@ OMS 是**统一运维管理底座**：向上层业务系统提供账户与身份
 | T-1 | 单体还是微服务 | **模块化单体**：单进程、单镜像，按领域分模块（12 个模块 / 11 份 DD），跨模块只经 `api` 门面，依赖方向由 ArchUnit 在 CI 强制 | 后续拆分需先收紧包边界；当前规模不足以抵消分布式成本 |
 | T-2 | 会话放哪 | **PostgreSQL 权威 + Redis 仅加速**：Redis 失效只降性能不丢会话 | 每次请求的会话校验有库访问成本，需靠 Redis 缓存命中率与连接池压住 P95 |
 | T-3 | 单副本还是多副本 | **当前单副本交付，但全量状态外置**，具备 HPA 条件；多副本不作为验收项 | 交付期不能靠「重启即恢复」掩盖状态残留问题 |
-| T-4 | 国密还是国际算法 | **本期国际算法**（PBKDF2-HMAC-SHA256 / AES-256-GCM / RSA+SHA-256 / TLS 1.2+），**SM2 不做但保留可扩展** | 保留算法枚举与 `CryptoPort` 适配层，后续改造不动业务代码 |
+| T-4 | 国密还是国际算法 | **本期国际算法**（PBKDF2-HMAC-SHA256 / AES-256-GCM / RSA+SHA-256 / TLS 1.2+），**SM2 / SM3 / SM4 不做但保留可扩展** | 后续国密按「薄 SDK + 密文信封 + 新 KSUser + 重加密」接入：业务调用点不变，但需升级 SDK、重加密存量密文、换国密 TLS/证书，**不是零改动** |
 | T-5 | 单实例还是多套 | **一命名空间 = 一套 OMS（含其上层业务系统）**；同集群可并存多套，实例间不共享任何有状态资源 | 所有 K8s 资源必须命名空间内闭环，禁用 ClusterRole/CRD/固定 NodePort |
 
 ### 0.4 阅读路线
@@ -276,12 +276,13 @@ flowchart TB
 | --- | --- | --- | --- | --- |
 | 上游统一认证 | 双向 | CAS 2.0 / 3.0（ticket 重定向 + serviceValidate / p3 校验 + SLO 回调，版本按配置） | 不可达 → 拒绝该方式登录，**不降级为免认证**；登出时本地先失效，CAS 不可达则残留上游会话（AR-11） | 只给身份、不给角色；默认全局登出（跳 CAS `/logout`），可配 `local` |
 | 下游 SSO 客户端 | 双向 | ticket 重定向 + 单点登出回调 | 不可达 → 标记待撤销并重试；超会话期后其登录态自动失效 | 重定向地址必须在登记白名单内；ticket 一次性、服务端可撤销 |
+| 内嵌外部应用（iframe） | 双向 | OMS 经 `postMessage` 交付一次性 token；外部应用后端调 `token/session`；iframe 跨源 | 签发/解析失败 → 拒绝建立会话，**不回退匿名**；应用停用 → 菜单不渲染 | 精确源白名单、无 Cookie 共享、一次性 + 短时效、绑定应用/会话 |
 | 上层业务系统 | 双向 | OMS 调用其资源查询接口；其调用 OMS 的 scope / 授权快照 / 登记消耗 | 资源查询失败 → 标记清单「陈旧」，**不删除既有归属** | 资源归属 OMS 侧只读；业务只暴露 ClusterIP |
 | SNMP 网管 | 单向 | Trap（v2c / v3） | 失败退避重试，超限转「接入异常」告警，不阻断业务 | 只发 Trap、不用 Inform；引擎 ID 创建后不可改 |
 | SFTP 服务器 | 单向 | SSH / SFTP | 上传失败不影响本地备份成功的判定，标记「未同步」并告警 | 全局唯一连接；**保存前必须测试通过** |
 | CA 服务器 | 双向 | HTTPS | 不可用 → 明确失败，**不回退自签** | 全局唯一；仅 IPv4 |
 | SMTP 邮件服务器 | 单向 | SMTP + STARTTLS / SSL/TLS / 明文 | 失败退避重试，超限转「接入异常」告警，不阻断告警入库 | 全局唯一；同一告警受发送周期抑制；发件人密码 KMC 加密；仅一个接收邮箱 |
-| KMC | 进程内（经 `CryptoPort`） | 子进程调 Python SDK | 主密钥缺失或解密失败 → 依赖功能明确失败，**不降级明文** | 密文为纯大写十六进制；解密非幂等（3.5.4） |
+| KMC | 进程内（OMS 经 `CryptoPort`；上层业务经 `oms-crypto-client`） | 子进程调 Python SDK | 主密钥缺失或解密失败 → 依赖功能明确失败，**不降级明文** | 新写密文为 `oms1.<alg>.<kid>.<ct>` 信封；v0 裸 hex 只读兼容；解密非幂等（3.5.4） |
 | 被备份组件 | 单向（OMS → 组件） | 组件注册备份接口；OMS 调用；OMS 自身用内置备份器 | 单组件失败是否整单失败可配；失败产生告警 | 组件可选；未注册/未启用不备份；恢复由 root 执行 |
 | 平台监控（可选） | 单向 | 抓取 `/actuator/prometheus`（本期不开放，见 7.7），或 Alertmanager webhook 入账 | 不可用不影响主流程 | 与告警台账职责分离，**反向不依赖** |
 
@@ -770,6 +771,186 @@ SSO 路径的失败语义与本地登录一致：上游不可达时**拒绝登�
 
 **两条明确不做**：**不设账户有效期**（不因到期禁用/锁定账户）；**不做长期未登录自动锁定**（只按会话超时失效，不因长期未登录改变账户状态）。DD-01/DD-02 不得自行增加这两项。
 
+#### 3.2.7 内嵌外部应用：一次性 token 换取用户信息
+
+**结论先行**：ModelEngine 前端在 iframe 加载完成后，通过 `postMessage` 把 `X-Auth-Token` 广播给客户应用页面；客户页面把 token 交给自己的后端；后端在 header 带 `X-Auth-Token`，先调 `temporary/session` 换一次性 token，再调 `token/session` 换 `id` / `userName` / `roleName` / `clientIp` 四个字段。
+
+**场景与边界**：客户自有的「外部应用」与 ModelEngine 部署在不同源，但要求共用同一个页面：用户登录 ModelEngine 后，点击侧边栏的外部应用入口，以 iframe 内嵌方式打开外部应用并免密进入。
+
+这条场景不能沿用「OMS 与上层业务同源、互信」的假设。内部上层业务模块与 OMS 在同一个交付物、同一个信任域内，继续同源托管、共享会话；**客户自有外部应用是另一个信任域**，不共享 OMS Cookie，也不把 OMS 页面直接嵌进对方站点。
+
+##### 3.2.7.1 组件与信任边界
+
+> 前提：ModelEngine 前端已登录并持有 `X-Auth-Token`。
+
+```mermaid
+flowchart LR
+  subgraph ME["ModelEngine / OMS 信任域"]
+    M["ModelEngine 前端<br/>父窗口"]
+    N["OMS Nginx<br/>TLS / 路由"]
+    O["OMS 后端<br/>token 接口"]
+  end
+  subgraph CUST["客户信任域：app.customer.com"]
+    F["客户应用前端<br/>iframe"]
+    B["客户应用后端"]
+  end
+  M -->|"加载 iframe"| F
+  F -->|"oms.embed.ready"| M
+  M -->|"postMessage：X-Auth-Token"| F
+  F -->|"X-Auth-Token"| B
+  B -->|"POST temporary/session<br/>header: X-Auth-Token"| N
+  N -->|"反向代理"| O
+  O -->|"token（一次性）"| N
+  N -->|"JSON"| B
+  B -->|"POST token/session<br/>header + body token"| N
+  O -->|"id / userName / roleName / clientIp"| N
+  N -->|"JSON"| B
+  B -->|"客户应用会话"| F
+```
+
+> Nginx 只做 TLS 终止与路由，不解析 token；图中 `O` 表示 OMS 后端。
+
+三条读图结论：
+
+1. **`X-Auth-Token` 由 ModelEngine 前端通过 `postMessage` 广播**，不是 OMS Cookie。
+2. `X-Auth-Token` 是客户后端的调用方凭据，放在 header；body 里的 token 是 `temporary/session` 换出来的一次性 token，两者不是同一个东西。
+3. 客户后端最终只拿到 `id` / `userName` / `roleName` / `clientIp` 四个字段。
+
+##### 3.2.7.2 时序
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as 用户
+  participant M as ModelEngine 前端（父窗口）
+  participant F as 客户应用前端（iframe）
+  participant B as 客户应用后端
+  participant O as OMS 后端
+
+  U->>M: 登录 ModelEngine，点击侧边栏外部应用
+  M->>F: 加载 iframe（sandbox / CSP）
+  F->>M: oms.embed.ready（requestId）
+  M->>M: 校验 event.origin / event.source
+  M->>F: postMessage { X-Auth-Token }
+  F->>B: 转交 X-Auth-Token
+  B->>O: POST /fce/framework/v1/iam/accounts/temporary/session
+  Note over B,O: header: X-Auth-Token；无请求体
+  O-->>B: { token }（一次性）
+  B->>O: POST /fce/framework/v1/iam/accounts/token/session
+  Note over B,O: header: X-Auth-Token；body: { token }
+  O-->>B: { id, userName, roleName, clientIp }
+  B-->>F: 客户应用自己的会话（Set-Cookie）
+```
+
+**关键数据**：
+
+| 步骤 | 方向 | 携带什么 | 校验 / 约束 |
+| --- | --- | --- | --- |
+| 加载 iframe | ModelEngine 前端 → iframe | iframe URL、sandbox、CSP | 必须 HTTPS、不得与 ModelEngine 同源、源在登记表内 |
+| `ready` | iframe → ModelEngine 前端 | `requestId`、协议版本 | `event.origin` 与 `event.source` 同时匹配 |
+| 广播 token | ModelEngine 前端 → iframe | `postMessage { X-Auth-Token }` | `targetOrigin` 精确匹配；不得为 `*` |
+| 转交后端 | iframe → 客户后端 | `X-Auth-Token` | 客户应用同源 HTTPS；不转给第三方 |
+| 获取一次性 token | 客户后端 → OMS | `X-Auth-Token` header、无 body | 会话有效、应用启用、调用方有权限 |
+| 返回一次性 token | OMS → 客户后端 | `{ token }` | 一次性、绑定 `sid` / `appId`、60 秒 |
+| 解析 token | 客户后端 → OMS | `X-Auth-Token` header、body `{ token }` | 调用方有效、token 未使用/未过期/绑定一致 |
+| 返回用户信息 | OMS → 客户后端 | `{ id, userName, roleName, clientIp }` | 仅 4 字段；语义见 3.2.7.3 |
+| 建应用会话 | 客户后端 → iframe | 客户应用自己的会话 | 刷新浏览器 Cookie，由客户应用自己完成 |
+
+**失败分支**（只画控制点）：
+
+```mermaid
+flowchart TD
+  A["收到 oms.embed.ready"] --> B{"origin 与 source 都匹配？"}
+  B -->|"否"| C["丢弃消息<br/>记安全告警"]
+  B -->|"是"| D["postMessage X-Auth-Token"]
+  D --> E{"应用启用且用户有 fn.extapp.access？"}
+  E -->|"否"| F["拒绝签发<br/>包装页显示错误"]
+  E -->|"是"| G["允许调用 temporary/session<br/>签发一次性 token"]
+```
+
+**安全约束**：
+
+1. **不共享 Cookie**。客户应用不能读 OMS 的 Cookie，OMS 也不把会话 Cookie 设到客户域。
+2. **源校验**：`origin` 与 `source` 同时校验，`targetOrigin` 永不使用 `*`；`allowedOrigins` 精确匹配。
+3. **两个 token 不混用**：`X-Auth-Token` 是调用方凭据，body 里的 token 是一次性目标凭据。
+4. **一次性**：body token 只能成功解析一次；TTL 60 秒；OMS 只存哈希，绑定 `sid` / `appId`。
+5. **浏览器侧**：iframe `sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"`，不给 `allow-top-navigation`；CSP `frame-ancestors` / `frame-src` 双向声明。
+6. **按应用启用**：只对已登记且 `enabled=true` 的外部应用生效；未登记不渲染入口。
+7. **不绑定来源 IP**：客户后端与用户浏览器不是同一个 IP，绑定会打断现网；本期这两个接口不做 IP 绑定，靠 `X-Auth-Token`、一次性 token、TLS、限流与审计兜底。见 AR-14。
+
+**已知残余风险**：一次性 token 在首次解析前仍可能被 iframe 内脚本窃取；60 秒 TTL 与一次性消费把窗口压到很小。见 AR-12。
+
+**验收要点**：
+
+1. **成功链路可联通**：`temporary/session` 返回一个 token，`token/session` 返回 4 个字段；客户后端按现有文档即可建会话。
+2. **一次性有效**：同一 token 第二次解析失败；过期、跨应用、跨会话均拒绝。
+3. **header 与 body 不混用**：`token/session` 只带 header 或只带 body 都不能完成解析；`temporary/session` 只带 header。
+4. **格式正确**：`roleName` 必须是 `List<String>`（可为空数组），`clientIp` 小写，`id` 是用户 ID。
+5. **可审计**：签发、解析、失败都留操作日志；日志中不出现 token 明文。
+
+##### 3.2.7.3 对接文档契约（O-20 已闭环）
+
+> 以客户对接文档为准。错误场景当前无法抓包，**本期只验收成功路径**；错误响应不定义。
+
+**两条接口**：
+
+| 步骤 | 方法与路径 | Header | 请求体 | 成功响应 |
+| --- | --- | --- | --- | --- |
+| 1. 获取一次性 token | `POST /fce/framework/v1/iam/accounts/temporary/session` | `X-Auth-Token`（必填） | 无 | `{ "token": "..." }` |
+| 2. 解析 token | `POST /fce/framework/v1/iam/accounts/token/session` | `X-Auth-Token`（必填） | `{ "token": "..." }` | `{ "id": "...", "userName": "...", "roleName": ["..."], "clientIp": "..." }` |
+
+> 两个响应都是裸 JSON，**没有 `code`、`msg`、`data` 包装**；HTTP 200。`temporary` 只有 `token` 一个字段，`token/session` 只有四个字段。
+
+**成功响应示例**：
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json;charset=UTF-8
+
+{ "token": "st-7f3c9a..." }
+```
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json;charset=UTF-8
+
+{
+  "id": "10086",
+  "userName": "zhangsan",
+  "roleName": ["ModelDeveloper"],
+  "clientIp": "10.64.32.12"
+}
+```
+
+**字段口径**：
+
+| 字段 | 契约 | 新底座取值 |
+| --- | --- | --- |
+| `id` | 用户 ID，不是 sessionId | `account.id` |
+| `userName` | 用户名 | `account.username`（登录名） |
+| `roleName` | `List<String>`，格式正确即可 | 用户组绑定角色 code；可为空数组；**不能是 `null`** |
+| `clientIp` | session 的登录 IP，小写 `c` | `auth_session` 的登录 IP；**不是客户后端这次请求的 TCP 源 IP** |
+
+补充三条：
+
+1. `roleName` 的内容不作为契约，只要求 JSON 数组且元素是字符串；客户不使用时返回 `[]` 即可。
+2. `clientIp` 必须小写 `c`，取 session 的登录 IP；客户后端调用时 OMS 看到的 TCP 源是客户后端 IP，不能拿它当用户登录 IP。
+3. `id` 是用户 ID；新底座不返回 sessionId。
+
+**一次性 token 的设计**：
+
+1. 客户后端带 `X-Auth-Token` 调 `temporary/session`，无请求体；OMS 校验会话、`fn.extapp.access`、应用启用。
+2. OMS 生成 256 位随机 token，只存哈希，绑定 `sid` / `appId` / `exp`（60 秒），返回 `{ "token": "..." }`。
+3. 客户后端把 token 放入 `token/session` 请求体，同时继续带 `X-Auth-Token`；OMS 校验调用方、token 未使用、未过期、绑定一致。
+4. 校验成功即消费 token，返回 4 字段；重复解析失败。
+5. token 不是 JWT，不需要验签；一次性状态存 PG/Redis 均可，PG 为权威。
+
+**错误场景**：当前只验收成功路径；错误响应、HTTP 状态、错误码均未定义，联调时如需要再按真实报文补。
+
+**O-17 的结论**：内部模块与 OMS 同源互信，属于同一信任域，XSS 等价于 OMS 被攻破，靠代码评审、依赖审查与 CSP 控制；客户自有外部应用一律跨源、不共享 Cookie、只走上面的一次性 token 换取链路。**同源互信不再扩展到客户自有应用**。
+
+
+
 ### 3.3 审计与转储
 
 对应需求 FR-OPLOG-001～004、FR-RTLOG-001～004；铁律 R-07。
@@ -978,8 +1159,8 @@ flowchart TB
 - **明文只在内存中短暂存在**：口令与私钥解密后的形态只出现在 `emptyDir{medium: Memory}`，用完即删。完整的明文生命周期（tmpfs、毫秒级窗口、失败不降级）统一在 **3.5 加解密与凭据** 中定义，本节只描述挂载。
 - **换证路径**：Nginx 证书 → 只更新 `nginx-tls`，卷同步（≤60s）后 wrapper reload，平滑生效；共享服务证书 → 更新 `oms-tls` 后 `rollout restart` 全部业务 Pod 与 oms Pod。
 - **OMS 仅有的两个 K8s 写权限**：`nginx-tls`（Secret，换证）与 `oms-trust`（ConfigMap，导入信任 CA）。Role 按资源名限定到这两个对象，其余 Secret / ConfigMap 一律只读。
-- **私钥由业务自己解**：业务 Pod 挂载它所需的 `kmc-modelenginepublic` 主密钥（3.5.3），经 `KmcCryptoPort` 用 KMC 解开口令，再用口令解开私钥。Python 的 `ssl` 要求文件路径，需解密到 `emptyDir{medium: Memory}` 后再加载。
-- **接入契约**：业务系统必须部署 KMC Python 库并挂载对应 KSUser 的主密钥（写进 OMS-INT-001），否则无法解开共享私钥。
+- **私钥由业务自己解**：业务 Pod 挂载它所需的 `kmc-modelenginepublic` 主密钥（3.5.3），集成 `oms-crypto-client` 薄 SDK（内部经 KMC 解开口令），再用口令解开私钥；业务代码不直接调 KMC 原生 API。Python 的 `ssl` 要求文件路径，需解密到 `emptyDir{medium: Memory}` 后再加载。
+- **接入契约**：业务系统必须部署 `oms-crypto-client` 并挂载对应 KSUser 的主密钥（写进 OMS-INT-001），否则无法解开共享私钥。SDK 内含 KMC 适配，业务不自行拼装信封。
 
 #### 3.4.4 预警、巡检与残余风险
 
@@ -1049,20 +1230,51 @@ flowchart TB
 
 对应需求 FR-CRYP-001～002；铁律 R-08；迁移细节见 `OMS-MIG-001`。
 
-> **信任边界**：集群 root 及以上不在防御范围内。加解密要防的是**没有集群权限的攻击者**——拖库、备份泄露、存储介质泄露。据此明确接受一条风险：**用到某类密文的 Pod 会挂载对应的主密钥**，该 Pod 沦陷即可解开该类密文；该风险在 9.2 登记（AR-02），不回避。
+这一节容易读乱，是因为把三件事混在一起：**谁在调用、密钥放在哪、密文长什么样**。下面按这个顺序讲：先给全貌与两条调用路径，再讲密钥和挂载，然后讲薄 SDK 如何调 KMC、密文如何自描述，最后讲轮换、国密与失败语义。
 
-**后端是 KMC。** 接口是 `CryptoPort`，实现是 `KmcCryptoPort`；业务代码只依赖接口，不感知 KMC。这是迁移侧 2026-10-28 的决策（继续用 KMC、不切 SCC），理由是旧密文可以原地解开、不引入新组件，而 `CryptoPort` 的设计本来就允许换实现。
+**三条硬约束**：
 
-**同一套密钥体系要同时支撑两种场景**——全新安装与从旧底座迁移。两者的一致性只允许有一个缺口：**密钥材料从哪来**（见 3.5.2）。用户清单、挂载路径、权限、自检、失败语义全部相同，否则同一个产品就有两个密钥模型。
+1. 明文不落盘、不进日志（R-08）。
+2. 主密钥不集中到 OMS：业务 Pod 只挂自己那类密文需要的钥匙，避免 OMS 成为全量密文的单点（AR-02）。
+3. 旧密文必须能原地解，新算法必须能灰度接：所以密文要自描述，轮换要能双读。
+
+**一个后端，两条路径。** 后端是 KMC；OMS 内部经 `CryptoPort`，上层业务经 `oms-crypto-client` 薄 SDK。两者都在自己进程内执行，不经过 OMS 的 HTTP 接口，也不直接调 KMC 原生 API。
+
+```mermaid
+flowchart LR
+  subgraph OMS["OMS 进程"]
+    A["账户 / 证书 / SMTP / SSO 模块"] --> B["CryptoPort"]
+    B --> C["KmcCryptoPort"]
+  end
+  subgraph BIZ["上层业务进程"]
+    D["业务代码"] --> E["oms-crypto-client"]
+    E --> F["内置 KMC 适配"]
+  end
+  C --> G["KMC Python SDK 子进程"]
+  F --> G
+  G --> H["主密钥文件：/opt/huawei/fce/paas/ 下按 kid 分目录"]
+  C -.-> I["密文 v1"]
+  F -.-> I
+  I --> J["数据库 / Secret / ConfigMap / 备份包"]
+```
+
+**为什么是薄 SDK，不是集中接口**：
+
+- 集中接口要把全量明文/密文收进 OMS，新增网络单点，还要为每次调用做授权；而业务本来就有自己的进程和挂载，直接在本进程加密路径更短。
+- 让业务各自调 KMC 原生 API 也不行：每家都会重新拼密文、重新处理错误，算法与密钥标识不统一，轮换和国密双读无法做。
+- 薄 SDK 只统一“怎么调 KMC、密文长什么样、失败怎么报”，不碰密钥管理，也不做授权中心。这是附录 ADR-024 的选择。
+
+> **信任边界**：集群 root 及以上不在防御范围内。要防的是没有集群权限的攻击者——拖库、备份泄露、存储介质泄露。由此接受两条残余风险：用到某类密文的 Pod 会挂对应主密钥，Pod 沦陷即可解开该类密文（AR-02）；同一 `kid` 下，持有主密钥的业务 Pod 都能解，SDK 不做逐调用授权，授权边界就是“挂没挂钥匙”（AR-15）。
 
 #### 3.5.1 密钥模型：一组主密钥，按 KSUser 隔离
 
-主密钥不是一把，而是**按 KSUser 拆开的一组**，每把存各自的 Secret，KMC SDK 通过环境变量 `KMC_DATA_USER` 选用哪一把。这不是设计偏好，是硬约束：**用哪把钥匙加密的，就必须用哪把解开**。
+主密钥不是一把，而是**按 KSUser 拆开的一组**，每把存各自的 Secret。KMC SDK 通过环境变量 `KMC_DATA_USER` 选用哪一把；密文里的 `kid` 就是 KSUser 名。这不是设计偏好，是硬约束：**用哪把钥匙加密的，就必须用哪把解开**。
 
 | 项 | 结论 | 理由 |
 | --- | --- | --- |
 | 层数 | 单层，无数据密钥（DEK） | 需要加密的数据只有几十条；两层只在接 HSM 时才有收益 |
 | 把数 | 常驻**三个**：`oms`、`nginx`、`modelenginepublic` | 见下表；旧体系的九个用户里只有两个承载了仍需解的旧密文 |
+| 标识 | `kid` 即 KSUser 名，只允许 `[a-z][a-z0-9-]{0,31}` | 写进密文信封，读方据此选钥匙；不允许点号，避免和信封分隔符冲突 |
 | 生成 | `oms` 两场景都新生成；另外两个只在全新安装时生成 | 旧密文必须用原主密钥解，重新生成等于永久不可解 |
 | 存放 | 每把一个 Secret（`kmc-<user>`），密钥本体与校验文件放在同一个 Secret 里 | 不再像旧底座那样把校验文件拆到 ConfigMap，挂载目录结构不变 |
 
@@ -1076,6 +1288,8 @@ flowchart TB
 
 **边界是这么划的**：旧密文全部落在 `nginx` / `modelenginepublic`（以及迁移期临时挂载的旧用户）名下，新密文全部落在 `oms` 名下。所以「迁移」与「新装」的差别只在后两个用户的材料来源，`oms` 永远是新的。
 
+**为什么不让所有业务共用一把钥匙**：共用一把，任何一个业务 Pod 沦陷就会解开全部业务密文；按 KSUser 拆开后，业务只挂自己的钥匙，泄露面被限制在同类数据内。代价是同一 `kid` 下的业务彼此可解，这是 AR-15 接受的边界。
+
 **迁移期临时用户**，不进产品交付物、不出现在 Deployment 的挂载清单里：
 
 | 用户 | 用途 | 处理 |
@@ -1085,31 +1299,27 @@ flowchart TB
 | `tomcat` | 拆旧 JKS / P12 的口令 | 保留 Secret 但**不挂载**，需要时才挂 |
 | `root` | 旧平台根密钥（用途未查清） | 保留不挂载——新底座没有它的密文 |
 
-**不新增其它用户、也不合并已有用户**：合并要把全部密文翻译一遍，收益不抵风险；而 `oms` 是新增的，代价为零（它名下没有旧密文）。
+**迁移期不新增其它用户、也不合并已有用户**：合并要把全部密文翻译一遍，收益不抵风险；而 `oms` 是新增的，代价为零（它名下没有旧密文）。
+
+**国密与轮换不覆盖现有 KSUser。** 后续新增算法或轮换主密钥时，新建一个 KSUser（如 `oms-gm`、`oms-v2`），新密文写新 `kid`，旧密文继续用旧 `kid` 解；两者并存到重加密完成。这样把 KMC「不支持同一用户双版本主密钥」的限制绕到用户维度解决，避免 `create_mk` 覆盖旧钥（3.5.5）。
 
 主密钥不进日志、不进镜像、不进代码仓库；它的指纹可以打印，用来核对各实例用的是不是同一份。
 
 #### 3.5.2 初始化：两种模式，一条铁律
 
-```mermaid
-sequenceDiagram
-  participant J as 部署流程
-  participant K as KMC 主密钥（kmc-oms / kmc-nginx / kmc-modelenginepublic）
-  participant C as KmcCryptoPort
-  participant P as OMS / 业务 Pod
-  J->>K: adopt：复刻旧材料，只挂载
-  Note over J,K: generate：三个用户各 create_mk 一次
-  J->>C: 用已知密文调用 decrypt（自检）
-  C-->>J: 明文比对通过
-  J->>P: 启动工作负载
-  P->>K: 挂载 /opt/huawei/fce/paas/<user>（只读 0600）
-  P->>C: 自检：解一段已知密文
-  C-->>P: 通过
-  P->>P: 连接数据库，开始服务
-  Note over P: 自检失败即拒绝启动，不降级明文
-```
+初始化只做两件事：**把密钥材料就位**、**用真实密文自检**。模式由部署参数选择，不靠人记。
 
-初始化只有两个模式，由部署参数选择，**不靠人记**：
+```mermaid
+flowchart TB
+  A["部署参数"] --> B{"generate 还是 adopt"}
+  B -->|generate| C["oms / nginx / modelenginepublic 各 create_mk 一次"]
+  B -->|adopt| D["复刻旧 nginx / modelenginepublic 材料"]
+  D --> E["oms 仍然 create_mk"]
+  C --> F["用已知密文调 decrypt 自检"]
+  E --> F
+  F -->|失败| G["拒绝启动，不降级明文"]
+  F -->|通过| H["启动 OMS / 业务 Pod"]
+```
 
 | 模式 | 场景 | 对常驻三个用户做什么 |
 | --- | --- | --- |
@@ -1121,7 +1331,7 @@ sequenceDiagram
 - **`adopt` 模式下严禁 `create_mk`**。执行它会覆盖旧主密钥，届时全部旧密文不可解——这是迁移期最容易犯、后果最重的错。
 - **自检必须用真实材料**：`generate` 用固定测试向量，`adopt` 用库里的真实旧密文。随机向量只能证明「算法可用」，证明不了「这把钥匙对得上这批密文」。
 
-第三种情况没有: 没有「先 adopt 再 generate」的混合模式——那等于中途换钥匙。
+第三种情况没有：没有「先 adopt 再 generate」的混合模式——那等于中途换钥匙。
 
 #### 3.5.3 挂载清单与加密对象
 
@@ -1134,7 +1344,7 @@ sequenceDiagram
 | `oms-tls` / `nginx-tls` | Secret | 私钥（加密 PEM）+ 口令密文 | OMS / Nginx |
 | `ca-key` | Secret | 内部 CA 私钥（加密 PEM）+ 口令密文 | 仅部署 / 轮换 Job |
 
-- 主密钥卷挂在 `/opt/huawei/fce/paas/<user>`，`defaultMode: 0600`、`readOnly: true`；**只有用到该 user 密文的 Pod 才挂它**，不做「全量挂载省事」。
+- 主密钥卷挂在 `/opt/huawei/fce/paas/<user>`，`defaultMode: 0600`、`readOnly: true`；**只有用到该 user 密文的 Pod 才挂它**，不做「全量挂载省事」。轮换/国密新增的 `kmc-oms-v2`、`kmc-oms-gm` 按需临时挂载，不进入常驻三把的基线清单。
 - 每个用户的密钥本体与校验文件放**同一个 Secret**（旧底座把校验文件拆在 `kmc-ks` ConfigMap 里，新底座不继承这个拆法）。挂载后目录里的文件名不变：`data.1` / `data.2` + `data.1.sha`（或 `.sm3`）。
 - 迁移时旧 Secret 一个都不动：迁移 Job 把需要的材料**复刻**成 `kmc-<user>`，旧名留给 P7 回滚。
 
@@ -1154,32 +1364,166 @@ sequenceDiagram
 
 > 落点只是典型位置。约束只有一条：**落入任何持久化介质之前必须先加密**；明文不经环境变量长期传递（4.6）。
 
-#### 3.5.4 调用方式与四条实现约束
+#### 3.5.4 调用方式：薄 SDK 与 KMC 的集成
 
-`KmcCryptoPort` 不在进程内做算法，而是**调 KMC 的 Python SDK**（子进程）。它不是性能路径——一次业务请求通常零次调用。
+`oms-crypto-client` 是**随业务镜像发布的库**，不是 OMS 的一个进程，也不是 KMC 的替代品。它在业务进程内执行，读本 Pod 挂载的主密钥，调 KMC Python SDK 完成加解密。
 
-四条约束，每条都踩过坑：
+##### 它做什么，不做什么
 
-1. **密文格式先校验**。KMC 密文是纯大写十六进制（`^[A-F0-9]+$`）；格式不符直接抛异常，**不得返回空串**——空串会让调用方把「解密失败」当成「明文就是空」。
-2. **解密非幂等**。对已经解出来的明文再调一次 `decrypt`，得到的是空串而不是报错。调用方必须始终从**原始密文**解，不要在已解密的路径上再解一次。
+| 做 | 不做 |
+| --- | --- |
+| 构造、解析密文信封 | 生成、轮换、保存主密钥 |
+| 调 KMC 适配层，处理子进程与明文窗口 | 做集中授权、审计中心 |
+| 把 KMC 错误映射成稳定错误码 | 做明文中转、长期缓存 |
+| 提供 `capabilities()` 与版本兼容检查 | 提供 HTTP 服务或网络端口 |
+
+##### 四个方法
+
+```java
+String encrypt(String plaintext, String kid);
+String decrypt(String envelope);                          // 只接 v1
+String decryptLegacy(String ciphertext, String kid);      // 只接 v0，@Deprecated
+Capabilities capabilities();
+```
+
+- `encrypt(plaintext, kid)`：显式传 `kid`，返回 v1 信封；`kid` 未挂载直接失败，不自动换钥匙。
+- `decrypt(envelope)`：只接受 v1；信封里自带 `alg` / `kid`，不需要调用方再传钥匙名。
+- `decryptLegacy(ciphertext, kid)`：只接受 v0 裸 hex，必须显式给 `kid`。它是迁移期与已知旧字段的兼容入口，标 `@Deprecated`，不参与新写。
+- `capabilities()`：返回可用算法、已挂载 `kid`、SDK 版本、是否支持 v0 读取；**不返回任何密钥材料**。业务应在启动时调一次，做自检与版本核对。
+- `CryptoPort` 是 OMS 内部的同一组契约，`KmcCryptoPort` 是它的 KMC 实现；业务侧不感知 `CryptoPort` 这个名字，只依赖 SDK。
+- **SDK 不提供 `rotate` 方法**。轮换不是一次进程内调用，而是“新建 kid、双挂载、切写、重加密、退役”的部署流程（3.5.5）；把 `rotate` 放进 SDK 只会诱导业务误调 `create_mk`。
+- `decryptLegacy` 是 `IF-CRY-DEC` 的兼容重载，**不新增接口条数**；它只读 v0，不提供 v0 写出。
+
+##### 怎么调 KMC
+
+写路径与读路径都由 SDK 适配层起一个**短生命周期**的 KMC Python 子进程；不是常驻 Python 服务，也不并发复用同一个进程。
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant App as 业务代码 / OMS 模块
+  participant SDK as SDK / CryptoPort
+  participant K as KMC 适配层
+  participant P as KMC Python 子进程
+  participant M as 主密钥文件
+  App->>SDK: encrypt(plaintext, kid)
+  SDK->>SDK: 校验 kid，选择 alg
+  SDK->>K: 加密请求
+  K->>P: 启动子进程（明文经环境变量）
+  P->>M: 读取 kid 对应主密钥
+  P-->>K: 大写 hex 密文
+  K-->>SDK: ct
+  SDK-->>App: oms1.alg.kid.ct
+```
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant App as 业务代码 / OMS 模块
+  participant SDK as SDK / CryptoPort
+  participant K as KMC 适配层
+  participant P as KMC Python 子进程
+  participant M as 主密钥文件
+  App->>SDK: decrypt(envelope)
+  SDK->>SDK: 解析 v1，取 alg / kid
+  SDK->>SDK: 校验 kid 已挂载
+  SDK->>K: 解密请求
+  K->>P: 启动子进程
+  P->>M: 读取 kid 对应主密钥
+  P-->>K: 明文
+  K-->>SDK: 明文
+  SDK-->>App: 明文
+```
+
+业务侧集成只有四步：
+
+1. 引入 `oms-crypto-client`，锁定与 OMS 相同的 major 版本；不把 KMC 原生 SDK 直接写进业务依赖。
+2. 由部署方挂载 `kmc-<kid>`，`readOnly`、`0600`；业务代码不读密钥文件、不解析 `data.1`。
+3. 配置默认 `kid` 与 KMC 用户，启动时调 `capabilities()` 自检；失败即拒绝启动。
+4. 业务只调 `encrypt` / `decrypt`（迁移期旧字段用 `decryptLegacy`），不自行拼信封、不自行截断或重新编码 `ct`。
+
+四条实现约束，每条都踩过坑：
+
+1. **格式先校验**。v1 按信封规则解析；v0 用 `^[A-F0-9]+$` 校验（读取时大小写不敏感）。格式不符直接抛异常，**不得返回空串**——空串会让调用方把「解密失败」当成「明文就是空」。
+2. **解密非幂等，且不要二次解密**。KMC 对非密文输入可能返回空串而不是报错；`decrypt` 会先在格式校验阶段拒绝，但调用方仍必须始终从**原始密文**解，不要在已解密的路径上再解一次。
 3. **明文经环境变量传给子进程，用完立即清除**。`KMC_PYTHON_PLAIN_TEXT` 会在子进程存活期内出现在 `/proc/<pid>/environ`，因此：单次调用单次设置、返回即 `unset`、失败路径同样清理、不并发复用同一个进程。这是**接受的设计代价**，登记在 4.13。
 4. **不进日志、不进异常栈、不进 dump**。子进程 stdout 只取密文/明文本身，stderr 过滤后才可记录。
 
-#### 3.5.5 轮换：手工，且迁移期禁止
+##### 密文信封 v1
 
-KMC 不支持「新旧主密钥双版本并存」，轮换是计划内的**破坏性动作**：
+新写密文统一为：
 
-1. 停写或进入维护模式；
-2. `create_mk(0)` 生成新主密钥；
-3. 重新加密该用户下的**全部**密文；
-4. 重启挂载该用户的全部 Pod；
-5. 抽样验证后，旧密钥才可删除。
+`oms1.<alg>.<kid>.<ct>`
 
-**迁移期严禁轮换**：旧密文是用旧主密钥加密的，一旦 `create_mk` 覆盖，全部旧密文永久不可解。
+这里的“信封”不是再包一层加密，而是在 KMC 密文前加一段自描述元数据（版本、算法、密钥标识），随密文一起存放。它不改变 KMC 的加密结果，也不增加一次加密；解析时先读元数据，再交给对应 `kid` 解密。之所以不在每张表加 `alg`/`kid` 列，是因为密文还出现在 Secret、ConfigMap 和备份包里，元数据必须跟着密文走。
 
-**备份约束**：主密钥与数据库备份分开存放。两者同时丢失即全部密文不可解——这是 6.7 里唯一「不可恢复」的失效。
+| 段 | 取值 | 说明 |
+| --- | --- | --- |
+| `oms1` | 固定前缀 | 信封版本。v0 是没有前缀的裸大写 hex，只读兼容 |
+| `alg` | `A256GCM`；国密预留 `SM4GCM` | 算法标识；不允许从密文长度或配置猜 |
+| `kid` | `oms` / `nginx` / `modelenginepublic`；轮换或国密用 `oms-v2` / `oms-gm` 等 | 密钥集标识，对应一个 KSUser；只允许 `[a-z][a-z0-9-]{0,31}`，不含点 |
+| `ct` | 大写 hex（读取可接受大小写，写出一律大写） | KMC 返回的原始密文，不透明；SDK 不拆分、不重编码 |
 
-#### 3.5.6 明文窗口与失败语义
+四条解析/写出规则：
+
+- **按点切四段，段数不符即失败**；未知 `alg` 或 `kid` 明确失败，不得回退到默认密钥试解。
+- **v1 是唯一新写格式**；v0 只用于读旧数据，SDK 不提供 v0 写出选项。这样不会产生新的、不可区分算法与密钥的裸密文。
+- **`ct` 不做二次编码**；KMC 输出就是大写 hex，信封直接拼接，避免 hex→base64 的额外转换与长度膨胀。
+- **信封本身不是机密**；它只描述算法与密钥身份，泄露不构成明文泄露。日志可以记录 `alg`/`kid`/长度，不记录 `ct` 全文。
+
+读路径先分流，再解密：
+
+```mermaid
+flowchart TD
+  A["输入字符串"] --> B{"以 oms1. 开头?"}
+  B -->|否| C{"匹配 ^[A-F0-9]+$ ?"}
+  C -->|否| E["失败 CRYPTO_401"]
+  C -->|是| D["v0：要求调用方显式给 kid"]
+  B -->|是| F["按点切四段"]
+  F --> G{"段数 = 4 且 alg / kid 合法?"}
+  G -->|否| E
+  G -->|是| H{"kid 已挂载?"}
+  D --> H
+  H -->|否| I["失败 CRYPTO_501"]
+  H -->|是| J["调 KMC 解密"]
+  J --> K["返回明文"]
+```
+
+#### 3.5.5 轮换与算法迁移：换 kid，不覆盖旧钥
+
+KMC 不支持同一 KSUser 下新旧主密钥并存，所以**不要把 `create_mk` 用在正在使用的用户上**。轮换与国密迁移统一按「新增 kid」做：
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> RETIRING: 新 kid 接管写入
+  RETIRING --> RETIRED: 重加密完成 + 保留一个备份周期
+  RETIRED --> [*]
+```
+
+1. 新建一个 KSUser 与对应 Secret（如 `oms-v2`、`oms-gm`），把新旧两个 `kmc-<kid>` 都挂到需要读写的 Pod；
+2. 新写切到新 `kid`，旧数据继续按信封里的旧 `kid` 解——读路径天然双读；
+3. 重加密 Job 按 `kid` 扫描并重写，校验条数与抽样；
+4. 全部切读后，旧 `kid` 在 `key_version` 里置 `RETIRING`，保留一个备份周期再 `RETIRED`。
+
+**迁移期仍严禁对旧用户 `create_mk`**：旧密文是用旧主密钥加密的，一旦覆盖，全部旧密文永久不可解。只有在确认该用户名下已无任何旧密文、且经过审批时，才允许把它作为一次性清理动作。
+
+**业务是否中断**：读写不中断，因为新旧钥同时挂载；但挂载新 Secret 需要滚动重启，按 7.2 的滚动策略执行。**这避免了一次全量停写**，也是「轮换期间业务不中断」唯一能成立的实现方式。
+
+**备份约束**：主密钥与数据库备份分开存放。两者同时丢失即全部密文不可解——这是 6.7 里明确的一类「不可恢复」失效。
+
+#### 3.5.6 失败语义与明文窗口
+
+任何一步失败（主密钥缺失、KMC 不可用、密文格式不符、KSUser 选错），依赖该数据的操作**一律明确失败**，不降级为明文、不回退到未加密路径。
+
+| 场景 | 行为 | 错误码 |
+| --- | --- | --- |
+| 信封段数、`alg`、`kid` 非法 | 拒绝，不猜算法、不试其它钥匙 | `CRYPTO_401` |
+| v0 密文但未走 `decryptLegacy` / 未给 `kid` | 拒绝，提示需要兼容入口 | `CRYPTO_401` |
+| `kid` 未挂载 / 主密钥缺失 | 拒绝，不降级明文 | `CRYPTO_501` |
+| KMC 不可用 / 子进程失败 | 拒绝，不重试其它 `kid` | `CRYPTO_501` |
+| 对已解明文再次解密 | 格式校验拒绝；若绕过 SDK 直接调 KMC，可能得到空串而非报错 | `CRYPTO_401` |
+| 格式合法但认证失败（密文被改） | 拒绝，不返回部分明文 | `CRYPTO_401` |
 
 明文只允许出现在五处：
 
@@ -1191,13 +1535,68 @@ KMC 不支持「新旧主密钥双版本并存」，轮换是计划内的**破�
 | 业务进程内存 | 解密后到使用完 | 同上，不做长期缓存 |
 | 部署 / 轮换 / 导入 Job 进程内存 | 单次任务 | 同样不落盘、不进日志；任务结束即释放 |
 
-任何一步失败（主密钥缺失、KMC 不可用、密文格式不符、KSUser 选错），依赖该数据的操作**一律明确失败**，不降级为明文、不回退到未加密路径。
-
-#### 3.5.7 国密与扩展位
+#### 3.5.7 国密接入：四层，不是换一个枚举
 
 本期使用国际算法（AES-256-GCM、PBKDF2-HMAC-SHA256、HMAC-SHA256、RSA + SHA-256）；旧底座未启用国密（迁移侧已确认）。
 
-三处扩展位：`CryptoPort` 的算法枚举预留 SM2 / SM3 / SM4；后端可替换（换 KMC 之外的实现只换实现类，业务代码不改）；Nginx 的国密版镜像替换点已预留（见 3.4）。
+国密不是把 `A256GCM` 改成 `SM4GCM` 就结束，它同时涉及数据加密、密钥、证书/签名、传输四层：
+
+| 层 | 本期 | 国密接入 | 业务侧改动 |
+| --- | --- | --- | --- |
+| 数据加密 | `CryptoPort` + `KmcCryptoPort` + v1 信封，`A256GCM` | 增加 `SM4GCM` 实现/后端；新增 `kid=oms-gm`；v1 已带 `alg`/`kid`，可双读 | 调用点不变，但需升级 SDK、配置 kid |
+| 密钥 | 常驻 `oms` / `nginx` / `modelenginepublic` | 新增 `oms-gm` / `nginx-gm` / `modelenginepublic-gm`，与旧钥并存 | 调用点不变，改配置与挂载 |
+| 证书/签名 | BC + RSA/SHA-256 | SM2/SM3：BC 或 Tongsuo；`Certificate` 增 `keyAlg`/`signAlg`；CSR/验签切换 | 证书工作包 |
+| 传输 | TLS 1.2+ / RSA | Tongsuo Nginx、SM2 双证书、国密套件、客户端 GM provider 与信任库 | 客户端需支持 SM2 |
+
+**先判断 KMC 能不能做 SM4-GCM**，再决定后端怎么落：
+
+```mermaid
+flowchart TB
+  A["KMC / 密码机是否支持 SM4-GCM?"] -->|支持| B["扩 KmcCryptoPort"]
+  A -->|不支持| C["GmCryptoProvider（Tongsuo / BC）"]
+  B --> D["新增 *-gm KSUser 与 kid"]
+  C --> D
+  D --> E["SDK 增加 GM 后端与能力查询"]
+  E --> F["双挂载，新旧 kid 双读"]
+  F --> G["新写切 SM4GCM，按模块灰度"]
+  G --> H["重加密 Job"]
+  H --> I["TLS / 证书工作包"]
+  I --> J["旧 kid 退役"]
+```
+
+**接入顺序（后续工作包，不是本期交付）：**
+
+1. **能力确认**：KMC/密码机是否支持 SM4-GCM。支持则扩 `KmcCryptoPort`；不支持则以 `GmCryptoProvider`（Tongsuo/BC）实现 `CryptoPort`，密钥材料独立存放，不混用 KMC 主密钥。
+2. **算法与密钥**：登记 `SM4GCM`；创建 `*-gm` KSUser；SDK 增加 GM 后端与已知答案测试（SM2/SM3/SM4、跨语言互通），测试向量写进 `OMS-INT-001`。
+3. **双读**：双挂载新旧钥；新写 `alg=SM4GCM`、`kid=*-gm`；旧 AES 密文继续读；按字段/模块灰度切换写。
+4. **重加密**：Job 逐表/逐 Secret 解密→重加密→校验；保留旧密文备份；完成后旧 `kid` 置 `RETIRING`。
+5. **传输与证书**：Tongsuo Nginx 双证书、内部 CA 签发 SM2、`oms-ca` / `oms-trust` 双栈、客户端信任库；先双栈，再切 mTLS。
+6. **退役**：确认无 v0/旧 `alg` 后删除旧密钥；保留一个备份周期。
+
+**三条边界：**
+
+- **`SM2`/`SM3` 不进 `CryptoPort`**。`CryptoPort` 只做对称数据加密；SM2 签名/密钥交换归证书与 TLS，SM3 摘要/HMAC 归独立端口/工作包。不要把三种算法塞进一个「算法枚举」就算扩展完成。
+- **不承诺「只换枚举、业务零改动」**。业务调用点可以不变，但 SDK 要升级、密钥要新增、存量要重加密、TLS/证书要重签；这四件事都是工作包。
+- **口令哈希与记录 MAC 是否国密化取决于合规口径**。若要求，按「登录成功即重哈希」「双验期」处理，不走 `CryptoPort`；HSM 按 ADR-017 的 BCPKCS11 路径，本期不启用。
+
+**SDK 治理**：`oms-crypto-client` 与 OMS 同版本线，业务锁定 major；`capabilities()` 返回可用算法与已挂载 kid，未知算法明确失败；不允许多个业务各自带不同大版本的 KMC SDK。
+
+#### 3.5.8 与本次迁移的边界
+
+本次迁移**不重加密**旧密文：旧 v0 裸 hex 原样搬，新写才用 v1。两者在迁移窗口内并存，读路径按前缀分流，所以不需要一次性停机翻库。
+
+```mermaid
+flowchart LR
+  A["旧密文 v0"] --> B["本次迁移原样搬"]
+  B --> C["读：decryptLegacy(ciphertext, kid)"]
+  D["新写"] --> E["v1 信封"]
+  E --> F["读：decrypt(envelope)"]
+  C --> G["未来的轮换 / 国密重加密 Job"]
+  F --> G
+  G --> H["旧 v0 / 旧 kid 退役"]
+```
+
+唯一的例外仍是 `account.email` / `telephone`：它们来自旧 KMS 的 gRPC 密文，必须在迁移窗口内解→用 `oms` 重加密，不能原样搬（4.15）。除此之外，本次迁移不产生“解密→重加密”Job；**这不同于国密迁移**——国密按 3.5.5 / 3.5.7 新增 `*-gm` 并重加密，两件事不要混为一谈。
 
 > **口令哈希不走 `CryptoPort`**。PBKDF2 是单向哈希不是加解密，换后端不影响已存哈希——这也是旧密码能原样搬运的原因（4.15）。
 
@@ -1858,7 +2257,7 @@ Nginx 是另一类：master 进程需要绑定 443，以 root 启动，worker �
 
 ### 4.6 凭证与加密
 
-- **统一经 KMC 加密，主密钥按 KSUser 分组存放**（3.5）；业务只经 `CryptoPort` 使用，不直连 KMC。
+- **统一经 KMC 加密，主密钥按 KSUser 分组存放**（3.5）；OMS 内部只经 `CryptoPort`，上层业务只经 `oms-crypto-client` 薄 SDK；两边都不直连 KMC 原生 API。
 - **数据库口令**：主密钥加密后存独立 Secret `oms-db-cred`，启动时解密到内存再连库；不写在配置文件里。
 - **业务凭据**（SFTP、SNMP v3、CA 接入的私钥与口令、证书私钥、SSO 客户端密钥）：经 `CryptoPort` 加密，落点由模块决定（数据库 / PVC / Secret / ConfigMap），约束是**落盘前必须加密**。
 - **证书私钥口令**：随机生成，用主密钥加密后存 Secret；解开私钥只在内存中进行（3.5.4）。
@@ -1978,7 +2377,7 @@ Nginx 的健康检查走独立明文端口（2.3），不能复用启用了 `pro
 | --- | --- | --- |
 | 1 | 对外暴露 | **以 2.3 为准**：HAProxy（宿主机）→ Nginx Service IP。ME 文档是局部视图，未包含 HAProxy |
 | 2 | JWT | **以 3.2 为准**：OMS 签发 HMAC JWT（内含 `sid`），Redis 只做加速。现状的「Redis 随机 token + 网关动态生成 JWT」不继承 |
-| 3 | 加密组件 | **以 3.5 为准**：后端为 KMC，`CryptoPort` 接口不变。原定的 SCC 方案作废——迁移侧 2026-10-28 决定继续用 KMC，且永不下线 |
+| 3 | 加密组件 | **以 3.5 为准**：后端为 KMC，`CryptoPort` 接口不变；上层业务经 `oms-crypto-client` 薄 SDK。原定的 SCC 方案作废——迁移侧 2026-10-28 决定继续用 KMC，且永不下线 |
 | 4 | NetworkPolicy | **启用**：OMS 与业务同命名空间，统一 default-deny + 逐条放行（策略集见 4.8）。2.3 的薄弱点相应收敛 |
 | 5 | 证书格式 | **以 3.4 为准**：PEM + 内部 CA。迁移时重签，不复用旧 p12/JKS；客户公共 CA 签发的对外证书除外（只转 PEM、保留原密钥，见 4.15） |
 | 6 | 容器基线 | 本章已按现状（`chroot --userspec`）改写；`runAsNonRoot` 仍列为改进项（4.13） |
@@ -1996,6 +2395,8 @@ Nginx 的健康检查走独立明文端口（2.3），不能复用启用了 `pro
 | --- | --- | --- |
 | DB 口令、证书口令、业务凭据 | KMC 密文 | **原样搬**，落点换到新 Secret / 新表 |
 | `account.email` / `telephone` | 旧 KMS gRPC 密文（DB 存 keyId） | **迁移窗口内重加密**：用 `crypt-grpc-server` 解成明文 → 用 KMC 按 `oms` 用户重新加密 → 搬入新库 |
+
+**这是本次迁移的结论，不等于国密迁移也零重加密。** 引入 v1 信封后，国密切换按 3.5.5 / 3.5.7 新增 `*-gm` kid 并重加密；本次迁移仍可原样搬 v0 密文，读方兼容 v0。
 
 `crypt-grpc-server` 在对账通过前**不得下线**：迁移程序要输出「已重加密行数 vs 旧库总行数」，两者相等且校验通过才允许停。停掉之后再发现漏行，那些密文就永久不可解了。
 
@@ -2046,13 +2447,14 @@ Nginx 的健康检查走独立明文端口（2.3），不能复用启用了 `pro
 | Nginx ↔ 应用 | 接入 ↔ OMS / 业务 | HTTP + 身份头 | `auth_request`、Nginx 注入身份头、业务 ClusterIP |
 | 应用 ↔ 数据 | 应用 ↔ PG / Redis / Secret | 内网 | RBAC、NetworkPolicy、加密存储 |
 | 应用 ↔ 外部系统 | OMS ↔ SNMP / SFTP / CA | 出站 | 白名单、凭据加密 |
+| 内部模块 ↔ 外部应用 | 同源受信代码 ↔ 客户自有应用 | iframe + `postMessage` 广播 `X-Auth-Token` + 一次性 token 换取 | origin 精确白名单、sandbox、无 Cookie 共享、token 一次性/短时效/绑定 |
 | 运维 ↔ 集群 | 管理员 ↔ 一切 | kubectl / exec | **不防御**，视为可信（3.5） |
 
 ### 5.4 STRIDE 分析
 
 | 威胁 | 具体场景 | 影响 | 控制 | 残余风险 |
 | --- | --- | --- | --- | --- |
-| **S** 身份欺骗 | 伪造或重放 JWT；重放 SSO ticket；伪造 `client_id` 调内部接口；伪造 PROXY 头冒充来源 IP | 冒用身份、绕过 IP 策略 | JWT 签名 + `sid` 校验；ticket 一次性且服务端校验；`/_authz` 校验不依赖调用方自述；PROXY 头来源已收敛到宿主机 | 宿主机被攻破后仍可伪造来源 IP |
+| **S** 身份欺骗 | 伪造或重放 JWT；重放 SSO ticket；伪造 `postMessage` 身份消息；伪造 `client_id` 调内部接口；伪造 PROXY 头冒充来源 IP | 冒用身份、绕过 IP 策略 | JWT 签名 + `sid` 校验；ticket 一次性且服务端校验；`origin` / `source` 双重校验；内嵌一次性 token 绑定应用/会话、短时效、解析即消费；`/_authz` 校验不依赖调用方自述；PROXY 头来源已收敛到宿主机 | 宿主机被攻破后仍可伪造来源 IP；内嵌 token 在首次解析前可能被窃取（AR-12） |
 | **T** 篡改 | 改请求参数越权；改审计记录；改配置；替换镜像 | 越权、掩盖痕迹、植入后门 | 参数校验 + 两维判定；审计表无 `UPDATE`/`DELETE`；配置变更留痕；镜像 digest 固定 | 有集群权限者可改一切 |
 | **R** 抵赖 | 否认执行过某操作；删除日志 | 无法追责 | 审计只追加 + MAC + 转储包 SHA-256 | 转储前的主表仍可被 root 篡改 |
 | **I** 信息泄露 | 拖库；备份泄露；读取 Secret；日志打印凭据；错误信息暴露结构；导出文件外流 | 凭据与隐私泄露 | 敏感字段加密；主密钥在 Secret；日志脱敏；错误只回 `code` + `messageKey`；导出留痕 | 容器沦陷 = 主密钥泄露（3.5） |
@@ -2076,6 +2478,7 @@ Nginx 的健康检查走独立明文端口（2.3），不能复用启用了 `pro
 | 11 | K8s API | ServiceAccount token | 权限滥用 | 独立 SA、无 `*`、只对 `nginx-tls` 与 `oms-trust` 写 | Pod 内 token 可被读取 |
 | 12 | 运维通道 | kubectl / exec | 直接读 Secret、改数据 | **不防御** | 最高风险项，见 5.7 |
 | 13 | 镜像供应链 | 镜像仓库 | 投毒、匿名拉取 | digest 固定、`imagePullSecrets` | 流水线本身不在范围 |
+| 14 | 内嵌外部应用 | iframe + `postMessage` | 伪造父窗口消息、token 窃取/重放、点击劫持 | `origin` / `source` 校验、token 一次性/短时效/绑定、CSP `frame-ancestors`、sandbox | token 首次解析前可能被窃取（AR-12）；外部应用自身 XSS 由客户负责 |
 
 > 残余列里未单列评级的项（未做病毒扫描、未做出站审计、Pod 内 token 可读），均由该攻击面的控制措施降到了可接受程度；其中 ClusterRole 级的影响并入 AR-01 / AR-02，不另立条目。
 
@@ -2417,6 +2820,24 @@ POST /oms/internal/v1/registry/modules
 
 > 这些角色是在**安装期**写入的，运行期仍然只读——所以没有推翻 R-06 的「运行期只读」，只是把「自定义角色」的入口从运行期 UI 挪到了安装注册。
 
+**外部应用不是模块**。客户自有应用与上层业务模块在侧边栏里看起来一样，但接入方式不同，不能硬塞进模块注册：
+
+| 对比项 | 内部上层业务模块 | 客户自有外部应用 |
+| --- | --- | --- |
+| 代码归属 | 同一交付物，同源受信 | 客户自有，跨源、独立发布 |
+| 侧边栏 | 模块注册菜单 + 静态资源 + 路由前缀 | 运行期登记 `external_app`，菜单类型 `EXTERNAL_APP` |
+| 页面承载 | OMS 同源页面 | iframe 加载客户地址，OMS 只做包装页 |
+| 身份传递 | 共享 OMS 会话 | `postMessage` 广播 `X-Auth-Token` + 一次性 token 换取用户信息 |
+| 权限 | 模块权限点 + 资源范围 | `fn.extapp.access`；应用内部权限由客户系统自己判 |
+| 网络 | 模块后端 ClusterIP，Nginx 路由 | OMS 不代理、不转发，浏览器直连客户地址 |
+
+四条规则：
+
+- 外部应用**不注册** `routePrefixes` / `staticPaths` / `resourceTypes`，也不写 `nginx-routes`；它没有 OMS 后端路由，只有菜单项与包装页。
+- 登记是运行期配置，入口在「系统管理 → 外部应用」，由 `fn.extapp.manage` 控制；保存后菜单缓存失效，下一请求可见，不需要重启。
+- 外部应用只拿到 `fn.extapp.access` 一个入口权限；应用内部的功能权限由客户系统自己判，OMS 不做二次授权，也不把 OMS 权限点映射过去。
+- OMS 不代理外部应用流量、不共享 Cookie、不注入 `X-OMS-Sid`；外部应用要拿身份，只能走 3.2.7 的 `X-Auth-Token` + 一次性 token 链路，不能读 OMS 会话。
+
 **三条实现约束**：
 
 - 静态资源路径必须与路由前缀**一一对应**，否则出现「页面能打开、接口全 404」；
@@ -2605,7 +3026,7 @@ POST /oms/internal/v1/registry/modules
 | 规则 | 约定 |
 | --- | --- |
 | 属主唯一 | 每张表有且只有一个属主 DD，其他模块只能读、不能写 |
-| 表名前缀 | 表达数据域：`account`、`user_group`、`role`、`permission`、`auth`、`operation`、`alarm`、`cert`、`license`、`task`、`snmp`、`sftp`、`ca`、`module`、`system`；注册模型的两张表沿用 3.8.3 的整名 `menu`、`api_permission` |
+| 表名前缀 | 表达数据域：`account`、`user_group`、`role`、`permission`、`auth`、`operation`、`alarm`、`cert`、`license`、`task`、`snmp`、`sftp`、`ca`、`module`、`system`、`sso`；注册模型的 `menu`、`api_permission` 与外部应用的 `external_app` 沿用整名 |
 | 命名 | 小写下划线、单数；主键统一 `id`；时间 `created_at` / `updated_at`；逻辑删除 `deleted_at`；乐观锁 `version` |
 | 类型 | 时间一律 `timestamptz` 并存 UTC；载荷用 `jsonb`；枚举用 `varchar` + 检查约束或字典表 |
 | 索引 | `idx_<表>_<列>`、`uk_` 唯一、`fk_` 外键；大表索引用 `CREATE INDEX CONCURRENTLY` 单独执行 |
@@ -2701,13 +3122,14 @@ OMS 与上层业务之间的接口只有七个，全部固定路径、固定语�
 | O-13 | 内置账户（admin / secadmin / secauditor）是否受单账户会话上限约束（原 ODI-008） | DD-02 登录判定 | 安全 / 产品 | 中 |
 | O-14 | 管理员重置密码后，是否同时要求「下次登录改密」与「立即失效会话」（原 ODI-009） | DD-01 / DD-02 | 产品 | 低 |
 | O-16 | 告警统计的时间粒度与预聚合策略（原 ODI-016） | DD-09 统计 | 架构 | 中 |
-| O-17 | 上层页面与 OMS 同源托管的安全边界：模块 JS 可读同源 Cookie、可调 OMS 接口（原 ODI-022） | DD-11、7.3 | 安全 / 架构 | 中 |
 | O-18 | 上层应用作为被备份组件的接入边界：运行期注册、恢复顺序与一致性（原 ODI-024） | DD-06、`OMS-INT-001` | 产品 / 架构 | 中 |
 | O-19 | 多实例对外暴露方式与域名规划：Ingress 每实例唯一 host，或 NodePort / 独立 LB（原 ODI-025） | 部署 | 运维 / 架构 | 低 |
 
 > O-02 已闭环（2026-11-05）：上游兼容 CAS 2.0 / 3.0，身份匹配键为用户名，用户 ID 作为辅助属性；见 3.2.4。
 > O-01 随 License 模块暂挂起（需内网取得 License 才能联调），恢复设计时重开；G-02 同步暂挂。
 > O-04、O-15 已闭环（见 3.6.3）：备份组件改为可选 + 上游注册备份接口；恢复脚本由 root 登录集群执行。
+> O-17 已闭环（2026-11-09）：内部模块与 OMS 同源互信；客户自有外部应用一律跨源，本期走一次性 token 换取、不共享 Cookie；见 3.2.7。
+> O-20 已闭环（2026-11-09，成功路径）：`temporary/session` 带 `X-Auth-Token`、无 body，返回 `{token}`；`token/session` 带 `X-Auth-Token` + body `{token}`，返回 4 字段裸 JSON；一次性 token 60 秒、解析即消费；`roleName` 只要求 `List<String>`；`clientIp` 取 session 登录 IP，不做 IP 绑定（AR-14）。错误响应暂不定义，联调时再补，不单列待决项。
 
 ### 9.2 已接受风险
 
@@ -2726,6 +3148,10 @@ OMS 与上层业务之间的接口只有七个，全部固定路径、固定语�
 | AR-09 | 审计可被集群 root 篡改 | 中 | 不防御 root | 合规要求防内部篡改 |
 | AR-10 | 共享证书无法区分服务 | 中 | 令牌兜底，部署简单 | 出现跨命名空间或第三方接入 |
 | AR-11 | 全局登出时 CAS 不可达，上游 SSO 会话残留 | 中 | OMS 本地与下游已立即撤销；CAS 会话只能等其自身超时或用户下次访问时结束 | 客户要求登出必须全链路即时生效，或 CAS 提供服务端登出 API |
+| AR-12 | 内嵌 token 把 `X-Auth-Token` 暴露给 iframe，存在被 XSS 或恶意脚本窃取后重放的风险 | 中 | 按应用启用、一次性 + 短时效、精确源白名单、解析接口限流与审计 | 客户要求更强身份传递方式，或出现实际窃取事件 |
+| AR-13 | 内部上层业务模块与 OMS 同源互信，任一模块 XSS 等同 OMS 会话被接管 | 中 | 同一交付物、同一信任域；模块代码随版本评审，依赖与 CSP 受控；不为模块间再建 origin 隔离 | 引入客户自研或第三方模块同源托管时 |
+| AR-14 | 兼容接口不绑定来源 IP：`X-Auth-Token` 被窃取后可从任意 IP 调 `temporary/session` | 中 | 客户后端源 IP 与用户登录 IP 不一致，绑定会打断现网；一次性 token 60 秒、TLS、按应用限流与审计 | 客户要求 IP 绑定，或出现 token 盗用事件 |
+| AR-15 | 同一 `kid` 下的密文对持有该主密钥的所有业务 Pod 可解；SDK 不做逐调用授权，授权边界退化为「挂没挂这把钥匙」 | 中 | 薄 SDK 不做中心服务是本期取舍；按 KSUser 切片已把泄露面限制在同类数据，敏感业务可分配独立 `kid` | 业务数量增加、出现跨业务数据隔离要求，或发生越权解密事件 |
 
 ### 9.3 需求回写清单
 
@@ -2743,6 +3169,8 @@ OMS 与上层业务之间的接口只有七个，全部固定路径、固定语�
 | W-08 | 证书有效期与轮换 | 需求未规定 100 年 / 50 年、不自动续签 | 补入 M12 巡检与 M13 证书策略 |
 | W-09 | 附录册登记规则 | 需求侧无对应机制 | 在研发流程中固化：新增表/接口/枚举/权限点先登记再编码 |
 | W-10 | 角色配置同步的形态 | FR-PERM-004 写的是「定时 + 变更 + 手工触发的推送」，含同步目标与同步周期配置 | 改为业务按需拉取授权快照（3.1.7、8.6），不再需要维护同步目标与周期；需产品确认后回写 M16 |
+| W-11 | 外部应用内嵌与侧边栏外链 | 需求未描述「客户自有应用跨源内嵌 + 免密进入」；现有 FR-SSOS-001/003 只覆盖标准 SSO 客户端跳转 | 在 M05/M06 补一条呈现变体，或在 FR-SSOS-001 的验收里明确「iframe 内嵌 + `X-Auth-Token` + 一次性 token」；同时明确外部应用不共享 OMS 会话 |
+| W-12 | 上层业务加解密接入形态 | FR-CRYP-002 原写的是「调用 OMS 提供的加解密接口」，与 C-12 的薄 SDK 裁决相反 | **已回写（M18 V0.4 / SRS V0.5）**：改为集成 `oms-crypto-client` 薄 SDK；`kid` 挂载即授权边界，不提供 OMS 集中 HTTP 接口 |
 
 ### 9.4 评审待办
 
@@ -2755,13 +3183,14 @@ OMS 与上层业务之间的接口只有七个，全部固定路径、固定语�
 5. **6.7 的两条运维要求**：备份成功率监控、主密钥独立备份，是否纳入交付；
 6. **7.6 的容量假设**：数值是否需要在评审前用真实数据校准；
 7. **9.1 的待决项**：逐条指定责任人与截止时间。
+8. **O-20 成功路径已闭环**：两条 URI、header、请求体、4 字段响应与一次性 token 规格已定；错误响应待联调补，不阻塞实现。
 
 ### 9.5 文档状态
 
 | 部分 | 状态 |
 | --- | --- |
 | 第 0–9 章 | 本轮完成 |
-| 附录册 `OMS-HLD-001A` | V1.6：追踪矩阵（79 条）、接口 78、表 47、错误码域、枚举 28、权限点 56 + `cap` 4、ADR 22、配置项 22、遗留台账（含 ODI 处置 34 条）、DD 骨架、图清单 29 张、PG 能力登记；**清单已齐备** |
+| 附录册 `OMS-HLD-001A` | V1.16：追踪矩阵（79 条）、接口 80、表 48、错误码域、枚举 29、权限点 58 + `cap` 4、ADR 24、配置项 22、遗留台账（含 ODI 处置 34 条）、DD 骨架、图清单 29 张、PG 能力登记；**清单已齐备** |
 | `OMS-MIG-001` 存量迁移 | V0.4 已建（自包含）：旧系统现状、新系统目标态、P0–P7 模型、ESN 接续、账户与授权迁移、密钥体系、密文搬运与对账、历史台账搬迁、证书、割接与验收、回滚；26 张图；升级流程仍见 7.4 |
 | DD-01…DD-11 | 待写（DD-08 License 暂缓：需内网 License 联调） |
 
@@ -2869,6 +3298,16 @@ OMS 与上层业务之间的接口只有七个，全部固定路径、固定语�
 | V1.15 | 2026-11-05 | 定案 CAS 登出：三个发起方对称；默认全局登出（跳 CAS `/logout`），`oms.sso.upstream-logout` 可切 local；补 SLO 回调端点/映射/幂等；O-02 收窄为身份属性映射；新增 AR-11（CAS 不可达时上游会话残留） |
 | V1.16 | 2026-11-05 | 上游 CAS 兼容 2.0 / 3.0（`oms.sso.cas.protocol`，默认 2.0）；身份匹配键定为用户名、用户 ID 仅作辅助属性；O-02 闭环 |
 | V1.17 | 2026-11-05 | 备份组件改为可选 + 注册制：OMS 自身基线必选，上游模块注册 `backupEndPoint` 并由 OMS 调用；8.6 契约六→七；O-04 闭环；O-11 澄清“触发者≠数据库执行身份”；O-15 闭环（恢复由 root 执行）；License 的 O-01/G-02 暂挂；G-03 补 3.2.6 账户策略（用户名规则、无有效期/长期未登录），配置项 21→22 |
+| V1.18 | 2026-11-09 | 新增 3.2.7 内嵌外部应用：`postMessage` 广播 `X-Auth-Token`，客户后端换取一次性 token；补 2.6、5.3、5.4、5.5、7.3；O-17 闭环；新增 AR-12、AR-13、W-11、O-20；表 48、接口 80、枚举 28、权限点 58、ADR 23、配置项 22 |
+| V1.19 | 2026-11-09 | O-20 部分回收：旧底座 token 反查接口的路径、`TokenRequest`、`SessionVo`、`04040183` 已确认并写入 3.2.7.3；明确旧实现是 Redis 查会话而非 JWT 验签，兼容层先查兼容记录、未命中验 JWT + 查 PG；剩余 `ResultVo`、调用方鉴权、`roleName` / 时间字段 / token TTL 口径待补 |
+| V1.20 | 2026-11-09 | （已被 V1.21 按客户文档更正）补全 O-20 报文与鉴权：成功 `{"code":"0","msg":"Success","data":SessionVo}`；`04040183` 是 header token 无效、`04050003` 是 body token 查不到，二者不混用；调用方 `X-Auth-Token` 与 body.token 相同，兼容层强制相等；`/internal` 被网关 InternalFilter 拦截，只能内部直连；剩余实际调用链路、角色 / IP 绑定与 roleName / 时间 / TTL |
+| V1.21 | 2026-11-09 | 按客户对接文档更正 O-20：实际为 `POST /fce/framework/v1/iam/accounts/temporary/session` 获取一次性 token，再 `POST /fce/framework/v1/iam/accounts/token/session` 解析；没有 `/internal`，也不再假设 header 与 body 同 token；新增文档响应字段与 `id` / `ClientIP` / 字段超集冲突清单，3.2.7.2/3.2.7.3 同步重写 |
+| V1.22 | 2026-11-09 | 确认 O-20 响应细节：`id` 为用户 ID、`clientIp` 小写且为请求来源 IP、`data` 仅 4 字段、`roleName` 取用户组关联角色；删除 `SessionVo` 全量字段与 `id` / `ClientIP` 冲突，改为 4 字段映射；剩余调用方鉴权、roleName 旧 code 映射、token TTL 与真实报文 |
+| V1.23 | 2026-11-09 | O-20 成功路径闭环：`temporary/session` 带 `X-Auth-Token`、无 body，返回裸 `{token}`；`token/session` 带 `X-Auth-Token` + body `{token}`，返回裸 4 字段；一次性 token 60 秒、解析即消费；`roleName` 只要求 `List<String>`；错误响应暂不定义 |
+| V1.24 | 2026-11-09 | 按客户实际场景重写 3.2.7：删除 CAS 前提与早期误设的模式/改进项；明确 ModelEngine 前端通过 `postMessage` 广播 `X-Auth-Token`，客户后端在 header 带 `X-Auth-Token` 调 `temporary/session`，再带 header + body token 调 `token/session`；删除预留接口/枚举/配置，接口 80、枚举 28、配置 22 |
+| V1.25 | 2026-11-09 | 明确 `clientIp` 取 session 登录 IP，不取客户后端请求的 TCP 源 IP；兼容接口不做 IP 绑定，新增 AR-14；O-20 成功路径保持闭环 |
+| V1.26 | 2026-11-11 | C-12 定案：上层业务改集成 `oms-crypto-client` 薄 SDK，不建 OMS 集中加解密接口；新增密文信封 v1 `oms1.<alg>.<kid>.<ct>`、算法/密钥标识与 v0 只读兼容；轮换改为「新增 kid + 双挂载 + 重加密」，不再覆盖旧主密钥；3.5.7 补国密四层扩展与六步接入顺序；新增 AR-15、W-12；ADR 23→24、枚举 28→29 |
+| V1.27 | 2026-11-12 | 3.5 加解密系统性重写：按「调用路径 → 密钥 → SDK/KMC → 信封 → 轮换 → 国密 → 迁移边界」组织；新增 3.5.8；明确 SDK 的 `encrypt` / `decrypt` / `decryptLegacy` / `capabilities` 四个方法，轮换不再暴露 `rotate` 接口；补调用链、初始化、读写、轮换、国密等 mermaid 图；无接口/表/枚举计数变化 |
 | V1.08 | 2026-10-30 | `nginx` Service 也打 keep（HAProxy 后端是它的 clusterIP，重建即断），明确**不固定 clusterIP** 以免与地址池冲突；7.2 的 keep 说明按「内容可变 / 身份须稳定」两类重写 |
 | V1.07 | 2026-10-30 | `nginx-routes` 同样标注 `helm.sh/resource-policy: keep`（模块安装 Job 写入，升级会抹掉全部模块路由）；7.2 与 7.3 同步 |
 | V1.06 | 2026-10-30 | `nginx-tls` 与 `oms-trust` 标注 `helm.sh/resource-policy: keep`（两者都会被页面改写，Helm 升级会冲掉）；3.4.5 与 7.2 同步 |

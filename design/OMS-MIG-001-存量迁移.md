@@ -678,11 +678,11 @@ sequenceDiagram
 
 KMC 的 Python SDK 在本环境拿不到，实现分两段走：
 
-- **先定接口**：`CryptoPort` 的 `encrypt` / `decrypt` / `rotate`，签名与异常语义先固化；
+- **先定接口**：`CryptoPort` 的 `encrypt(plaintext, kid)` / `decrypt(envelope)` / `decryptLegacy(ciphertext, kid)` / `capabilities()`，签名与异常语义先固化；轮换不是接口方法，按 3.5.5 走「新建 kid + 双挂载」，不覆盖旧钥；
 - **开发期用 `MockCryptoPort`**：可逆的内存映射，用于跑通业务与迁移程序；
 - **生产必须拒绝 mock**：启动自检发现装配的是 mock 实现就**直接拒绝启动**。这条不能只写在注释里。
 
-内部环境有 KMC 工具后换 `KmcCryptoPort`，业务代码与迁移程序不改。
+内部环境有 KMC 工具后换 `KmcCryptoPort`，OMS 内部业务代码与迁移程序不改；上层业务按 ADR-024 集成 `oms-crypto-client`。
 
 ### 7.5 迁移期禁令
 
