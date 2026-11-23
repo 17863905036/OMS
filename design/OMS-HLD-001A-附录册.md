@@ -169,7 +169,7 @@
 
 > 只登记「有哪些、归谁、叫什么」；**路径、方法、报文、权限点**由各 DD 在接口设计章节回填。暴露面按主文档 8.1 的路径前缀划分：UI / 机机 / 子请求 / 回调。
 
-**对账口径**：旧稿 74 条；`IF-AUTHZ-SYNC`（角色配置推送）被 V0.91 的拉取式快照取代，新增 `IF-AUTHZ-SNAPSHOT`、`IF-AUTHZ-SCOPE`、`IF-METERING-REPORT` 三条 → 76 条；再增 `IF-INT-SMTP` → 77 条；再增 `IF-BACKUP-EXEC` → 78 条；再增 `IF-EXTAPP-CRUD` / `IF-EXTAPP-LEGACY` → **80 条**。
+**对账口径**：旧稿 74 条；`IF-AUTHZ-SYNC`（角色配置推送）被 V0.91 的拉取式快照取代，新增 `IF-AUTHZ-SNAPSHOT`、`IF-AUTHZ-SCOPE`、`IF-METERING-REPORT` 三条 → 76 条；再增 `IF-INT-SMTP` → 77 条；再增 `IF-BACKUP-EXEC` → 78 条；再增 `IF-EXTAPP-CRUD` / `IF-EXTAPP-LEGACY` → 80 条；再增 `IF-RES-DEPENDENCIES` → **81 条**。
 
 | 接口标识 | 域 | 所属 DD | 提供方 | 消费方 | 说明 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -205,6 +205,7 @@
 | `IF-AUTHZ-SNAPSHOT` | authz | DD-04 | oms-authz | 上层业务 | 授权快照拉取（since=版本；只做展示映射，不做判定） | 待实现 |
 | `IF-RES-REGISTER` | registry | DD-11 | oms-common | 上层业务 | 模块与资源类型注册 | 待实现 |
 | `IF-RES-QUERY` | authz | DD-04 | **上层业务** | oms-authz | **OMS 回调资源查询**（由上层实现；失败标记清单陈旧，不删归属） | 契约已定 |
+| `IF-RES-DEPENDENCIES` | authz | DD-04 | **上层业务** | oms-authz | **OMS 回调依赖查询**（按 target 反查入边；失败拒绝变更） | 契约已定 |
 | `IF-BACKUP-EXEC` | task | DD-06 | **上层业务** | oms-task | **OMS 调用模块备份接口**（由上层实现；返回 tar.gz 备份产物流） | 契约已定 |
 | `IF-SSO-AUTHORIZE` | sso | DD-03 | oms-sso | 下游客户端 | 单点登录授权 | 待实现 |
 | `IF-SSO-TICKET` | sso | DD-03 | oms-sso | 下游客户端 | ticket 校验 | 待实现 |
@@ -257,12 +258,13 @@
 > `/oms/internal/**` 与 `/_authz` 在 Nginx 上对外屏蔽，只允许集群内调用（主文档 8.1）；`IF-RES-QUERY` 的方向相反，由 OMS 回调上层业务。
 > `IF-CRY-ENC` / `IF-CRY-DEC` 是 `oms-crypto-client` 的进程内方法契约，不是 HTTP 端点；不参与 8.1 的路径前缀，也不形成对外暴露面。
 
-**七个上下层契约 ↔ 接口标识**（契约语义见主文档 8.6）：
+**八个上下层契约 ↔ 接口标识**（契约语义见主文档 8.6）：
 
 | 契约 | 接口标识 | 方向 |
 | --- | --- | --- |
 | 模块注册 | `IF-RES-REGISTER` | 业务 → OMS |
 | 资源查询 | `IF-RES-QUERY` | OMS → 业务（回调） |
+| 资源依赖 | `IF-RES-DEPENDENCIES` | OMS → 业务（回调，fail-closed） |
 | 备份执行 | `IF-BACKUP-EXEC` | OMS → 业务（回调） |
 | 可见范围 | `IF-AUTHZ-SCOPE` | 业务 → OMS（fail-closed） |
 | 授权快照 | `IF-AUTHZ-SNAPSHOT` | 业务 → OMS（拉取） |
@@ -522,6 +524,7 @@
 | ADR-022 | 数据库可移植性策略 | ①只用 SQL 标准子集 ②允许 PG 特性 + 登记等价路径 ③锁定 PG 不做可移植 | **②** | ①会禁用 `SKIP LOCKED`、`ON CONFLICT`、部分唯一索引、`JSONB`、声明式分区等设计已依赖的能力，代价过大；③与「后续可能换库」冲突。②以**极低成本**保留可替换性：只维护一张登记表、把专有语法收敛到少数 Mapper/端口；**不预先维护多套方言脚本**，换库时再按表改写 | 4.2、8.4、DD-08 | 已定 |
 | ADR-023 | 内嵌外部应用的身份传递 | ①同源代理 ②共享 Cookie ③`postMessage` 广播 `X-Auth-Token`，客户后端换取一次性 token 并解析用户信息 | **③** | ①要求客户应用同源改造，边界模糊；②跨域 Cookie 不可行；③不共享 OMS Cookie，客户后端只拿 4 字段，链路最短 | 3.2.7、7.3、DD-03、DD-11 | 已定 |
 | ADR-024 | 上层业务加解密接入形态 | ①OMS 集中 HTTP 接口 ②各业务直接集成 KMC SDK ③OMS 薄 SDK（内部调 KMC）+ 密文信封 v1 | **③** | ①把密钥与调用集中到 OMS，增加网络单点与全量密文暴露面；②业务各自拼 KMC API、密文无算法/密钥标识，无法双读与灰度；③业务只依赖稳定方法，密钥仍按 KSUser 隔离，信封带 `alg`/`kid`，轮换与国密用新 kid 双挂载。代价是业务需升级 SDK、共享 kid 下无逐调用授权（AR-15） | 3.4.3、3.5.4–3.5.7、4.6、DD-10 | 已定 |
+| ADR-025 | 资源依赖的归属 | ①OMS 建中心边表 ②模块拥有、OMS 查询 ③不检查 | **②** | 边表让 OMS 写业务关系、违反 R-06，且漏报会误放行；查询模型以模块为真相源，代价是变更时 N 次扇出与 fail-closed；③会让删除/换组断链 | 3.1.8、8.6、DD-01 | 已定 |
 
 ### 7.2 已被取代、修订或闭环的条目
 
@@ -829,6 +832,7 @@ W-01…W-11 已在主文档 9.3 登记。本次审计新增的待回写项见 1.
 | --- | --- | --- |
 | V1.15 | 2026-11-11 | C-12 闭环：上层业务改集成 `oms-crypto-client` 薄 SDK；新增密文信封 v1 与「密文算法」枚举；轮换改新增 kid；ADR-024；接口 80、表 48、枚举 29、权限点 58+4、ADR 24、配置 22 |
 | V1.16 | 2026-11-12 | 同步主文档 V1.27 的 3.5 重写：按调用路径、密钥、SDK/KMC、信封、轮换、国密、迁移边界组织；FR-CRYP-001 引用扩到 3.5.1–3.5.8；无接口/表/枚举计数变化 |
+| V1.17 | 2026-11-19 | 同步主文档 V1.28：新增第 8 个上下层契约 `IF-RES-DEPENDENCIES`（接口 81）与 ADR-025；补资源依赖查询语义 |
 | V1.14 | 2026-11-09 | 明确 `clientIp` 取 session 登录 IP，不取客户后端 TCP 源 IP；兼容接口不做 IP 绑定，新增 AR-14 |
 | V1.13 | 2026-11-09 | 按客户实际场景重写 3.2.7：删除 CAS 前提与早期误设的模式/改进项、预留接口/枚举/配置；明确 `postMessage` 广播 `X-Auth-Token`，客户后端 header 调 `temporary/session` 与 `token/session`；接口 80、枚举 28、配置 22 |
 | V1.12 | 2026-11-09 | O-20 成功路径闭环：`temporary/session` header `X-Auth-Token` 无 body 返回 `{token}`；`token/session` header + body token 返回 4 字段裸 JSON；一次性 60 秒；错误响应暂不定义 |
