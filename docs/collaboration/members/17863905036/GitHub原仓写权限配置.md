@@ -47,6 +47,6 @@ gh api repos/HaoruiSong622/OMS/collaborators/17863905036/permission --jq '{login
 
 1. 登录自己的 GitHub 账号，打开通知并接受来自 `HaoruiSong622/OMS` 的邀请。
 2. 在本地 OMS 仓库运行 `ssh -T git@github.com`，确认 GitHub 问候语中的账号是 `17863905036`。
-3. 当原仓允许直推且本地提交确实要发布时，执行 `git push upstream master`，可单独观察原仓结果。日常运行已配置的 `git push` 会分别推送 fork 和原仓。若提示 `non-fast-forward`，先抓取原仓并核对分支，保留双方提交。
+3. 先执行 `git push` 更新自己的 fork。确认要把同一批提交发布到原仓后，单独执行 `git push upstream master` 并检查结果。若提示 `non-fast-forward`，先抓取原仓并核对分支，保留双方提交。
 
 **交接时分别报告**：邀请是否已发送或接受、仓库权限是否为 `write`、`master` 的现有规则是否允许直接推送。如果尚未以 `17863905036` 完成实际推送，注明直推结果待验证。
