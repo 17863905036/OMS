@@ -1675,6 +1675,7 @@
       opActivate: '激活',
       tipSecAdmin: '安全管理员不可创建、导入或删除账户，仅可锁定 / 激活本地普通账户；内置账户与三方SSO认证账户均不可锁定（FR-ACC-004 / FR-ACC-005）',
       tipBuiltinNoLock: '内置账户不允许被锁定（FR-ACC-004）',
+      tipBuiltinGroupFixed: '内置管理员账号固定在对应的用户组，不可换组或移出',
       tipSSONoLock: '三方SSO认证账户不允许被锁定',
       toastLocked: '账户「{name}」已锁定（原型演示）',
       toastActivated: '账户「{name}」已激活（原型演示）',
@@ -2276,7 +2277,7 @@
       linkResOk: '关联',
       roleEmpty: '该用户组未绑定任何角色：成员不具备任何访问能力，即使已关联资源组（FR-ROLE-002）',
       resLinkEmpty: '该用户组未关联任何资源组：成员虽具备角色能力，但没有任何可访问的具体资源（FR-ROLE-002）',
-      errRoleConflict: '违反三权分立互斥要求：同一用户组不允许同时绑定「系统管理员」与「审计管理员」（FR-ACC-001）',
+      errRoleConflict: '违反三权分立要求：同一用户组最多绑定一个管理员角色（FR-ACC-001）',
       errResAlready: '该资源组已关联',
       toastRoleBound: '已绑定角色（原型演示，相关成员会话被强制过期）',
       toastRoleUnbound: '已解除该角色绑定（原型演示）',
@@ -2601,6 +2602,7 @@
       opActivate: 'Activate',
       tipSecAdmin: 'A security administrator cannot create, import or delete accounts — only lock/activate local accounts; built-in and third-party SSO accounts cannot be locked (FR-ACC-004 / FR-ACC-005)',
       tipBuiltinNoLock: 'Built-in accounts cannot be locked (FR-ACC-004)',
+      tipBuiltinGroupFixed: 'Built-in administrator accounts cannot be moved or removed from their groups',
       tipSSONoLock: 'Third-party SSO accounts cannot be locked',
       toastLocked: 'Account "{name}" locked (prototype)',
       toastActivated: 'Account "{name}" activated (prototype)',
@@ -3202,7 +3204,7 @@
       linkResOk: 'Link',
       roleEmpty: 'No role bound: members have no capability at all, even if resource groups are linked (FR-ROLE-002)',
       resLinkEmpty: 'No resource group linked: members have role capabilities but no concrete resource to access (FR-ROLE-002)',
-      errRoleConflict: 'Separation-of-duties violation: one group cannot bind both System Administrator and Audit Administrator (FR-ACC-001)',
+      errRoleConflict: 'Separation-of-duties violation: one group can have at most one administrator role (FR-ACC-001)',
       errResAlready: 'Already linked',
       toastRoleBound: 'Role bound (prototype; affected sessions are terminated)',
       toastRoleUnbound: 'Role unbound (prototype)',
@@ -3455,7 +3457,7 @@
   function roleName(r) { return state.lang === 'zh-CN' ? r.zh : r.en; }
 
   /* 用户组绑定的角色（M03 FR-ROLE-002：角色绑定到用户组，账户经用户组获得能力）
-     同一用户组不得同时绑定系统管理员与审计管理员（三权分立互斥，FR-ACC-001） */
+     系统管理员、安全管理员、审计管理员两两互斥（FR-ACC-001）。 */
   var GROUP_ROLES = {
     'g-sysadmin': [roleRef('sysadmin')],
     'g-secadmin': [roleRef('secadmin')],
@@ -6304,7 +6306,8 @@
       '<td><span class="badge ' + (a.status === 'active' ? 'badge-active' : 'badge-locked') + '">' +
         (a.status === 'active' ? t('stActive') : t('stLocked')) + '</span></td>' +
       '<td class="col-act"><div class="row-actions">' +
-        '<button type="button" class="link-btn is-danger" data-member-del="' + esc(a.name) + '">' +
+        '<button type="button" class="link-btn is-danger" data-member-del="' + esc(a.name) + '"' +
+          (a.builtin ? ' disabled title="' + esc(t('tipBuiltinGroupFixed')) + '"' : '') + '>' +
           t('btnRemove') + '</button>' +
       '</div></td>' +
     '</tr>';
@@ -6318,9 +6321,9 @@
       list.map(function (a) { return memberRowHTML(a, gid); }).join('') +
     '</tbody></table>';
   }
-  /* 候选账户：本组之外的账户；已归属其他组的标注「将迁入本组」 */
+  /* 候选账户：本组之外的普通账户；已归属其他组的标注「将迁入本组」 */
   function memberCandidates(gid) {
-    return ACCOUNTS.filter(function (a) { return a.group !== gid; })
+    return ACCOUNTS.filter(function (a) { return !a.builtin && a.group !== gid; })
       .map(function (a) { return { key: a.name, a: a }; });
   }
   function openMemberPickModal(gid) {
@@ -6354,7 +6357,7 @@
         var names = pickedKeys();
         names.forEach(function (n) {
           var a = findAccount(n);
-          if (a) a.group = gid;               // 迁入：自动解除原用户组归属（FR-RG-003）
+          if (a && !a.builtin) a.group = gid;  // 普通账号迁入时自动解除原用户组归属
         });
         renderDrawer();
         toast(tf('toastMemberAdded', { n: names.length }), 'ok');
@@ -6422,9 +6425,11 @@
       },
       onConfirm: function () {
         var ids = pickedKeys();
-        // 三权分立互斥：同一用户组不得同时具备系统管理员与审计管理员能力（FR-ACC-001）
         var next = bound.concat(ids);
-        if (next.indexOf('sysadmin') !== -1 && next.indexOf('secauditor') !== -1) {
+        var adminRoles = ['sysadmin', 'secadmin', 'secauditor'].filter(function (id) {
+          return next.indexOf(id) !== -1;
+        });
+        if (adminRoles.length > 1) {
           toast(t('errRoleConflict'), 'info');
           return;
         }
@@ -7476,8 +7481,10 @@
       // 备注不由人工维护：本地账号为空值，仅外部账号导入时写入
       return fField('fName', 'fAccountName', { readonly: true, value: a.name }) +
              fField('fEmail', 'fEmail', { required: true, ph: t('phEmail'), value: a.email }) +
-             fField('fGroup', 'fGroup', { required: true, type: 'select',
-                                          options: groupOptions(a.group), hint: 'groupHint' });
+             (a.builtin
+               ? fField('fGroup', 'fGroup', { readonly: true, value: groupName(a.group), hint: 'tipBuiltinGroupFixed' })
+               : fField('fGroup', 'fGroup', { required: true, type: 'select',
+                                              options: groupOptions(a.group), hint: 'groupHint' }));
     }
     if (drawerState.mode === 'rtlog') {
       var mode = drawerState.rtMode || 'preset';
@@ -8173,7 +8180,7 @@
         b.addEventListener('click', function () {
           var name = b.getAttribute('data-member-del');
           var a = findAccount(name);
-          if (!a) return;
+          if (!a || a.builtin) return;
           a.group = '';                     // 移出用户组：该账户随即失去经该组获得的权限
           renderDrawer();
           toast(tf('toastMemberRemoved', { name: name }), 'ok');
@@ -8549,7 +8556,7 @@
       var mail = val('fEmail');
       if (!mail) e.fEmail = 'errRequired';
       else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) e.fEmail = 'errEmail';
-      if (!val('fGroup')) e.fGroup = 'errRequired';
+      if ((m === 'create' || !drawerState.account.builtin) && !val('fGroup')) e.fGroup = 'errRequired';
     }
     if (m === 'import') {
       if (!drawerState.file) { toast(t('errNoFile'), 'info'); return false; }
@@ -8951,7 +8958,7 @@
     }
     if (m === 'edit') {
       a.email = val('fEmail');
-      a.group = val('fGroup');
+      if (!a.builtin) a.group = val('fGroup');
       closeDrawer(); renderAccountPage(); toast(t('toastSaved'), 'ok');
       return;
     }

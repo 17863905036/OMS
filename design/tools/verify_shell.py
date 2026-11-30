@@ -2631,33 +2631,26 @@ def main():
         check("解除后角色数回到 1",
               s.js("""return document.querySelectorAll('#drawerBody .mini-table')[0]
                         .querySelectorAll('tbody tr').length;""") == 1)
-        # 三权分立互斥：在**非内置**组（基础运维组）上先绑系统管理员，再绑审计管理员 → 拒绝
-        # （内置用户组的绑定入口已按 OI-M04-007 置灰，互斥判定改在可绑定的组上验证）
-        s.click("#btnBindRole"); time.sleep(0.5)
-        s.js("""var rows=Array.from(document.querySelectorAll('#modalBody .pick-row'));
-                rows.filter(function(c){
-                  return c.closest('tr').innerText.indexOf('系统管理员')>=0;})[0].click();""")
-        time.sleep(0.3)
-        s.click("#modalConfirm"); time.sleep(0.5)
-        check("非内置用户组可以绑定系统管理员（角色数变 2）",
-              s.js("""return document.querySelectorAll('#drawerBody .mini-table')[0]
-                        .querySelectorAll('tbody tr').length;""") == 2)
-        s.click("#btnBindRole"); time.sleep(0.5)
-        s.js("""var rows=Array.from(document.querySelectorAll('#modalBody .pick-row'));
-                rows.filter(function(c){
-                  return c.closest('tr').innerText.indexOf('审计管理员')>=0;})[0].click();""")
-        time.sleep(0.3)
-        s.click("#modalConfirm"); time.sleep(0.5)
-        check("同一用户组同时绑定系统管理员与审计管理员被拒绝（三权分立）",
-              "三权分立" in s.js("return document.querySelector('#toastWrap').innerText")
-              and s.js("""return document.querySelectorAll('#drawerBody .mini-table')[0]
-                            .querySelectorAll('tbody tr').length;""") == 2,
-              s.js("return document.querySelector('#toastWrap').innerText.replace(/\\n/g,' ');"))
-        s.js("""document.querySelector('#drawerBody [data-unbind-role="sysadmin"]').click();""")
-        time.sleep(0.5)
-        check("解除系统管理员绑定后角色数回到 1（复原）",
-              s.js("""return document.querySelectorAll('#drawerBody .mini-table')[0]
-                        .querySelectorAll('tbody tr').length;""") == 1)
+        # 普通用户组可以绑定一个管理员角色，但任意两个管理员角色都互斥。
+        for primary, conflicts in (
+            ("sysadmin", ("secadmin", "secauditor")),
+            ("secadmin", ("secauditor",)),
+        ):
+            s.click("#btnBindRole"); time.sleep(0.5)
+            s.click(f'#modalBody .pick-row[data-key="{primary}"]')
+            s.click("#modalConfirm"); time.sleep(0.5)
+            check(f"普通用户组可以绑定 {primary}",
+                  s.js(f"return !!document.querySelector('#drawerBody [data-unbind-role={primary}]');"))
+            for conflict in conflicts:
+                s.click("#btnBindRole"); time.sleep(0.5)
+                s.click(f'#modalBody .pick-row[data-key="{conflict}"]')
+                s.click("#modalConfirm"); time.sleep(0.5)
+                check(f"同一用户组绑定 {primary} 与 {conflict} 被拒绝",
+                      "三权分立" in s.js("return document.querySelector('#toastWrap').innerText")
+                      and not s.js(f"return !!document.querySelector('#drawerBody [data-unbind-role={conflict}]');"))
+            s.click(f'#drawerBody [data-unbind-role="{primary}"]'); time.sleep(0.5)
+            check(f"解除 {primary} 后角色数回到 1",
+                  s.js("return document.querySelector('#drawerBody .mini-table').tBodies[0].rows.length;") == 1)
         s.click("#drawerSubmit"); time.sleep(0.4)
         # 关联资源组
         s.js("""document.querySelector('tr[data-ug="g-ops"] [data-ug-act="perm"]').click();""")
@@ -2807,14 +2800,14 @@ def main():
               and s.js("return document.querySelectorAll('#drawerBody [data-grant-del]').length;") >= 1
               and s.js("return !document.querySelector('#drawerBody .link-btn.is-danger').disabled"))
         s.click("#drawerSubmit"); time.sleep(0.4)
-        # 内置用户组的成员与关联资源组同样不锁定（OI-M04-009 待确认，当前按允许调整实现）
+        # 内置管理员账号固定归组，普通账号仍可被添加到内置组。
         s.go("#/settings/user-group")
         s.js("""document.querySelector('tr[data-ug="g-sysadmin"] [data-ug-act="members"]').click();""")
         time.sleep(0.5)
-        check("内置用户组的「添加成员」与「移出」均可用（OI-M04-009 当前实现）",
+        check("内置组可添加普通成员，默认管理员账号不能被移出",
               s.js("return !!document.getElementById('btnAddMember')")
               and not s.js("return document.getElementById('btnAddMember').disabled")
-              and s.js("return document.querySelectorAll('#drawerBody [data-member-del]').length;") >= 1)
+              and s.js("return document.querySelector('#drawerBody [data-member-del=admin]').disabled"))
         s.click("#drawerSubmit"); time.sleep(0.4)
         s.go("#/settings/resource-group")
         s.js("""document.querySelector('tr[data-rg="rg-dev"] [data-rg-act="edit"]').click();""")
