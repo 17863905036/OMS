@@ -843,23 +843,32 @@ def main():
         check("面包屑为「设置 / 会话管理」",
               s.texts("#crumb .crumb-item") == ["设置", "会话管理"],
               str(s.texts("#crumb .crumb-item")))
-        check("页面只有一张表格，无其他面板",
+        check("页面提供账户名称、用户组及客户端 IP 筛选和一张表格",
               s.js("return document.querySelectorAll('table.data').length") == 1
-              and s.js("return !document.querySelector('.filter-bar')"))
+              and s.js("""return [...document.querySelectorAll('.filter-bar label span')]
+                        .map(label => label.textContent);""") == ["账户名称", "用户组", "客户端IP地址"])
         sheads = s.texts("table.data thead th")
-        check("表头 6 列（首列为勾选框）且顺序与要求一致",
-              sheads == ["", "账户名称", "客户端IP地址", "用户组", "登录时间", "在线时间", "操作"],
+        check("表头含勾选框和登录方式，共 8 列",
+              sheads == ["", "账户名称", "客户端IP地址", "用户组", "登录时间", "在线时间", "登录方式", "操作"],
               str(sheads))
         check("表头首列是全选框",
               s.js("return !!document.querySelector('table.data thead th.col-check input.check-all')"))
-        check("每项前面都有可多选的小方框（与行数一致）",
+        check("每条会话显示勾选框",
               s.js("return document.querySelectorAll('table.data tbody tr .row-check').length")
               == s.js("return document.querySelectorAll('table.data tbody tr').length")
-              and s.js("return document.querySelectorAll('table.data tbody tr').length") == 7,
+              and s.js("return document.querySelectorAll('table.data tbody tr').length") == 8,
               f"{s.js('return document.querySelectorAll(\"table.data tbody tr\").length')} 行")
-        check("操作列是「删除」按钮",
+        check("可剔除会话的操作是「删除」",
               set(s.texts("table.data .row-actions .link-btn")) == {"删除"},
               str(set(s.texts("table.data .row-actions .link-btn"))))
+        check("当前会话不可勾选或剔除，另一条管理员会话可剔除",
+              s.js("""const current = document.querySelector('tr[data-sid="sess-7"]');
+                       const other = document.querySelector('tr[data-sid="sess-8"]');
+                       return current.querySelector('.row-check').disabled
+                         && !current.querySelector('[data-sdel]')
+                         && current.querySelector('.row-actions').textContent === '当前会话'
+                         && !other.querySelector('.row-check').disabled
+                         && !!other.querySelector('[data-sdel]');"""))
         check("客户端IP地址列均为 IP 格式",
               s.js("""return Array.from(document.querySelectorAll('table.data tbody tr'))
                         .every(function(r){return /^\\d{1,3}(\\.\\d{1,3}){3}$/.test(
@@ -877,6 +886,7 @@ def main():
         pairs = s.js("""return Array.from(document.querySelectorAll('table.data tbody tr')).map(function(r){
             return [r.querySelector('td:nth-child(5)').innerText.trim(),
                     r.querySelector('td:nth-child(6)').innerText.trim()];});""")
+        check("默认按登录时间倒序", pairs == sorted(pairs, reverse=True))
 
         def expect_duration(login_at):
             dt = datetime.datetime.strptime(login_at, "%Y-%m-%d %H:%M:%S")
@@ -888,25 +898,52 @@ def main():
 
         dur_bad = [(a, b, expect_duration(a)) for a, b in pairs if b != expect_duration(a)]
         check("在线时间由登录时间推算且逐行一致", not dur_bad, str(dur_bad[:2]))
-        check("同一账户可有多个会话（不同浏览器各自建立独立会话）",
+        check("同一账户的网页登录和机机接口会话都显示",
               s.js("""return Array.from(document.querySelectorAll('table.data tbody tr'))
                         .filter(function(r){return r.querySelector('td:nth-child(2)')
                           .innerText.trim()==='zhangwei';}).length;""") == 2
               and s.js("""return Array.from(document.querySelectorAll('tr[data-sid="sess-4"], tr[data-sid="sess-6"]'))
-                        .map(function(r){return r.querySelector('td:nth-child(3)').innerText.trim();})
-                        .filter(function(v,i,a){return a.indexOf(v)===i;}).length;""") == 2,
-              "两个 zhangwei 会话的客户端 IP 不同")
+                        .map(function(r){return r.querySelector('td:nth-child(7)').innerText.trim();});""")
+              == ["网页登录", "机机接口"])
         check("页脚为在线会话总数与剔除范围说明",
-              "共 7 个在线会话" in s.js("return document.querySelector('.table-foot').innerText")
+              "共 8 个在线会话" in s.js("return document.querySelector('.table-foot').innerText")
               and "不触发上层业务客户端的单点登出" in
               s.js("return document.querySelector('.table-foot').innerText"))
         s.shot("28-session-list.png")
+
+        def set_session_filter(field, value, event="input"):
+            s.js(f"""const field = document.getElementById('sessFilter_{field}');
+                     field.value = {value!r};
+                     field.dispatchEvent(new Event({event!r}, {{bubbles: true}}));""")
+
+        def shown_session_ids():
+            return s.js("""return [...document.querySelectorAll('table.data tbody tr[data-sid]')]
+                                      .map(row => row.dataset.sid);""")
+
+        set_session_filter("name", " ZHANG ")
+        check("账户名支持部分匹配并忽略大小写", shown_session_ids() == ["sess-4", "sess-6"])
+        s.click("#sessCheckAll")
+        check("筛选后全选仅选中匹配项",
+              s.js("return document.getElementById('sessBatchCount').textContent") == "（2）")
+        set_session_filter("ip", "10.20.30.77")
+        check("账户名和 IP 条件同时生效，移出结果的会话取消勾选",
+              shown_session_ids() == ["sess-6"]
+              and s.js("return document.getElementById('sessBatchCount').textContent") == "（1）")
+        set_session_filter("group", "g-secadmin", "change")
+        check("组条件使匹配结果为空时显示空态并禁用批量操作",
+              shown_session_ids() == []
+              and s.js("return document.querySelector('table.data tbody').innerText.trim()") == "没有符合筛选条件的会话"
+              and s.js("return document.getElementById('btnSessBatchDelete').disabled"))
+        s.click("#sessFilterReset")
+        check("重置后恢复全部会话且不恢复因筛选移出的勾选",
+              len(shown_session_ids()) == 8
+              and s.js("return document.getElementById('btnSessBatchDelete').disabled"))
 
         # 英文态（英文标签更长，容易撑破表格）
         s.click('.lang-btn[data-lang="en-US"]')
         check("英文表头与顺序一致",
               s.texts("table.data thead th") ==
-              ["", "Account", "Client IP", "User Group", "Signed In At", "Online For", "Actions"],
+              ["", "Account", "Client IP", "User Group", "Signed In At", "Online For", "Sign-in Method", "Actions"],
               str(s.texts("table.data thead th")))
         check("英文在线时间用紧凑格式（如 6h / 12min）",
               s.js("""return /^\\d+h( \\d+min)?$|^\\d+min$/.test(
@@ -915,7 +952,7 @@ def main():
         check("英文下表格不横向溢出、操作列不被裁切",
               s.js("""var sc=document.querySelector('.table-scroll');
                         var card=document.querySelector('.table-card').getBoundingClientRect();
-                        var cells=document.querySelectorAll('tr[data-sid="sess-7"] td');
+                        var cells=document.querySelectorAll('tr[data-sid="sess-8"] td');
                         var btn=cells[cells.length-1].querySelector('.link-btn').getBoundingClientRect();
                         return sc.scrollWidth<=sc.clientWidth && btn.right<=card.right+0.5;"""),
               s.js("""var sc=document.querySelector('.table-scroll');
@@ -925,14 +962,14 @@ def main():
         # 单条剔除
         check("未选中任何会话时「批量删除」置灰",
               s.js("return document.getElementById('btnSessBatchDelete').disabled"))
-        s.js("""document.querySelector('tr[data-sid="sess-7"] [data-sdel]').click();""")
+        s.js("""document.querySelector('tr[data-sid="sess-8"] [data-sdel]').click();""")
         time.sleep(0.4)
         check("弹出删除会话确认框",
               not s.js("return document.getElementById('modalMask').hidden")
               and s.js("return document.getElementById('modalTitle').innerText.trim()") == "删除会话")
         dbody = s.js("return document.getElementById('modalBody').innerText")
         check("确认框说明影响与剔除范围",
-              "admin" in dbody and "立即登出" in dbody
+              "admin" in dbody and "立即失效" in dbody
               and "不触发上层业务客户端的单点登出" in dbody,
               dbody.replace("\n", " ")[:70])
         check("删除会话为破坏性操作（红色警示三角）",
@@ -940,18 +977,17 @@ def main():
               and "btn-danger" in s.js("return document.getElementById('modalConfirm').className"))
         s.shot("29-session-delete-modal.png")
         s.js("document.getElementById('modalConfirm').click();"); time.sleep(0.5)
-        check("确认后该会话从列表移除",
-              s.js("return !document.querySelector('tr[data-sid=\"sess-7\"]')")
-              and s.js("return document.querySelectorAll('table.data tbody tr').length") == 6
-              and "共 6 个在线会话" in s.js("return document.querySelector('.table-foot').innerText"))
+        check("确认剔除管理员另一条会话，当前会话仍在",
+              "sess-8" not in shown_session_ids() and "sess-7" in shown_session_ids()
+              and "共 7 个在线会话" in s.js("return document.querySelector('.table-foot').innerText"))
         check("剔除后给出轻提示",
               s.js("return document.querySelectorAll('#toastWrap .toast').length") >= 1)
 
-        # 会话终止后账户管理页的在线状态同步为离线
+        # 还有有效会话时账户继续在线
         s.go("#/settings/account")
-        check("会话被剔除后该账户在账户管理页显示「离线」",
+        check("管理员还有当前会话时账户保持在线",
               s.js("""return document.querySelector('tr[data-name="admin"] .online').innerText.trim();""")
-              == "离线",
+              == "在线",
               s.js("""return document.querySelector('tr[data-name="admin"] .online').innerText.trim();"""))
         s.go("#/settings/session")
 
@@ -975,16 +1011,22 @@ def main():
               "secauditor" in s.js("return document.getElementById('modalBody').innerText")
               and "chenjing" in s.js("return document.getElementById('modalBody').innerText"))
         s.js("document.getElementById('modalConfirm').click();"); time.sleep(0.5)
-        check("确认后仅剩 4 个会话",
-              s.js("return document.querySelectorAll('table.data tbody tr').length") == 4,
+        check("确认后仅剩 5 个会话",
+              s.js("return document.querySelectorAll('table.data tbody tr').length") == 5,
               str(s.js("return document.querySelectorAll('table.data tbody tr').length")))
         check("批量剔除后按钮回到置灰态、已选计数清空",
               s.js("return document.getElementById('btnSessBatchDelete').disabled")
               and s.js("return document.getElementById('sessBatchCount').innerText.trim()") == "")
 
-        # 全选（会话列表无不可选项）
+        s.go("#/settings/account")
+        check("最后一个会话被剔除后显示离线",
+              s.js("""return document.querySelector('tr[data-name="chenjing"] .online').innerText.trim();""")
+              == "离线")
+        s.go("#/settings/session")
+
+        # 全选仅涵盖可剔除会话
         s.js("document.getElementById('sessCheckAll').click();"); time.sleep(0.4)
-        check("全选后选中全部 4 个会话",
+        check("全选只选中其余 4 个会话",
               s.js("return document.getElementById('sessBatchCount').innerText.trim()") == "（4）",
               s.js("return document.getElementById('sessBatchCount').innerText.trim()"))
         s.shot("30-session-multi-select.png")
@@ -992,8 +1034,8 @@ def main():
         # 锁定账户会一并终止其在线会话（FR-ACC-004）
         s.nav(PAGE)
         s.go("#/settings/session")
-        check("重载后会话列表恢复为初始 7 条",
-              s.js("return document.querySelectorAll('table.data tbody tr').length") == 7)
+        check("重载后会话列表恢复为初始 8 条",
+              s.js("return document.querySelectorAll('table.data tbody tr').length") == 8)
         s.click('#roleSeg button[data-role="secadmin"]')
         s.go("#/settings/account")
         s.js("""document.querySelector('tr[data-name="zhangwei"] .link-btn[data-act="lock"]').click();""")
@@ -1008,7 +1050,7 @@ def main():
                             .innerText.trim();""") == "离线")
         s.go("#/settings/session")
         check("[锁定] 锁定账户的 2 个在线会话被一并终止",
-              s.js("return document.querySelectorAll('table.data tbody tr').length") == 5
+              s.js("return document.querySelectorAll('table.data tbody tr').length") == 6
               and s.js("""return !Array.from(document.querySelectorAll('table.data tbody tr'))
                             .some(function(r){return r.querySelector('td:nth-child(2)')
                               .innerText.trim()==='zhangwei';});"""),
@@ -1016,15 +1058,17 @@ def main():
                         .map(function(r){return r.querySelector('td:nth-child(2)').innerText.trim();})
                         .join(',');"""))
 
-        # 全部剔除 → 空态
+        # 剔除所有可勾选会话后，当前会话保留
         s.js("document.getElementById('sessCheckAll').click();"); time.sleep(0.4)
         s.click("#btnSessBatchDelete"); time.sleep(0.35)
         s.js("document.getElementById('modalConfirm').click();"); time.sleep(0.5)
-        check("全部剔除后给出空态提示而非空白",
-              s.js("return document.querySelector('table.data tbody').innerText.trim()") == "暂无在线会话"
-              and "共 0 个在线会话" in s.js("return document.querySelector('.table-foot').innerText"))
-        check("空列表时「批量删除」仍为置灰",
-              s.js("return document.getElementById('btnSessBatchDelete').disabled"))
+        check("剔除所有可勾选项后仅保留当前会话",
+              shown_session_ids() == ["sess-7"]
+              and "共 1 个在线会话" in s.js("return document.querySelector('.table-foot').innerText"))
+        check("仅有当前会话时全选及批量删除置灰",
+              s.js("""return document.getElementById('btnSessBatchDelete').disabled
+                       && document.getElementById('sessCheckAll').disabled;"""))
+        set_session_filter("name", "zhangwei")
         s.shot("31-session-empty.png")
 
         s.nav(PAGE)                       # 会话列表是内存数据，重载恢复，避免影响后续用例
@@ -3689,7 +3733,7 @@ def main():
               groups == ["账户策略", "密码策略", "会话策略"], str(groups))
         counts = s.js("""return Array.from(document.querySelectorAll('.pol-card'))
                             .map(function(c){return c.querySelectorAll('.pol-row').length;});""")
-        check("分组条目数 7 / 11 / 2", counts == [7, 11, 2], str(counts))
+        check("分组条目数 7 / 11 / 3", counts == [7, 11, 3], str(counts))
 
         # 逐项核对「展示名 + 范围 + 默认值」
         spec = s.js("""return Array.from(document.querySelectorAll('.pol-row')).map(function(r){
@@ -3705,33 +3749,34 @@ def main():
           ("系统最大账户限制", "0", "1024", "50"),
           ("最短账户名长度", "1", "1", "1"),
           ("最长账户名长度", "32", "64", "64"),
-          ("连续登录/密码修改失败次数，超过即被锁定", "3", "5", "5"),
-          ("登录失败周期", "3", "30", "5"),
-          ("账户锁定时间", "10", "30", "10"),
+          ("登录密码校验失败阈值", "3", "5", "5"),
+          ("密码失败统计窗口", "3", "30", "5"),
+          ("账户锁定时间", "5", "30", "5"),
           ("是否允许创建同名用户", None, None, "否"),
           ("最短密码长度", "8", "32", "8"),
           ("最长密码长度", "8", "32", "32"),
           ("是否必须包含特殊字符", None, None, "是"),
           ("是否允许使用用户名或反向用户名", None, None, "否"),
           ("是否开启弱口令检查", None, None, "是"),
-          ("机机账号密码被重置和首次登录时是否要求修改密码", None, None, "否"),
+          ("纯机机账号首次登录时是否要求修改密码", None, None, "否"),
           ("密码与前N次不可重复", "0", "5", "5"),
           ("密码是否永不过期", None, None, "否"),
           ("密码最长使用时间", "30", "999", "90"),
-          ("密码修改间隔时间", "3", "10", "5"),
+          ("主动改密最短间隔", "3", "10", "5"),
           ("到期N天前警告", "3", "10", "7"),
           ("会话超时时间", "5", "120", "10"),
+          ("最大会话时长", "1", "2147483647", "2147483647"),
           ("单个账户创建会话上限", "1", "50", "10")
         ]
         got = [(x["name"], x["min"], x["max"], x["val"]) for x in spec]
         mismatch = [(e, g) for e, g in zip(expect, got) if tuple(e) != g]
-        check("20 项的展示名 / 范围 / 默认值全部一致", not mismatch,
+        check("21 项的展示名 / 范围 / 默认值全部一致", got == expect,
               str(mismatch[:3]) if mismatch else f"{len(got)} 项逐项核对通过")
         check("用户名最短长度固定为 1", s.js("return document.getElementById('pol_minNameLen').readOnly;"))
         check("范围提示按「取值范围 x-y」展示",
               spec[0]["meta"] == "取值范围 0-1024", spec[0]["meta"])
-        check("登录失败周期带说明文案",
-              "不计为连续失败" in s.js("""return document.querySelector('[data-field="failWindow"] .pol-meta').innerText;"""))
+        check("密码失败统计窗口带说明文案",
+              "验证码错误不计入" in s.js("""return document.querySelector('[data-field="failWindow"] .pol-meta').innerText;"""))
         s.shot("18-security-policy.png")
         s.js("""document.querySelector('[data-group="password"]')
                   .scrollIntoView({block:'start'});""")
@@ -3778,6 +3823,28 @@ def main():
               s.js("return document.getElementById('pol_maxPwdLen').value") == "32"
               and s.js("return document.getElementById('pol_failThreshold').value") == "5")
 
+        for invalid_hours in ("", "0", "1.5", "2147483648"):
+            s.js(f"document.getElementById('pol_maxSessionHours').value = {invalid_hours!r};")
+            s.click("#secSave")
+            check(f"拒绝无效最大会话时长 {invalid_hours!r}",
+                  s.js("""return document.querySelector('[data-field="maxSessionHours"]')
+                            .classList.contains('has-error');"""))
+
+        s.js("""document.getElementById('pol_maxSessionHours').value = '1';
+                document.getElementById('pol_sessionTimeout').value = '120';""")
+        s.click("#secSave")
+        check("空闲超时超过最大会话时长时禁止保存",
+              "不能超过最大会话时长" in s.js("""return document.querySelector(
+                  '[data-field="sessionTimeout"] .pol-meta').innerText;"""))
+
+        s.js("document.getElementById('pol_sessionTimeout').value = '60';")
+        s.click("#secSave")
+        check("空闲超时等于最大会话时长时允许保存",
+              not s.js("return !!document.querySelector('.pol-row.has-error');"))
+        s.click("#secReset")
+        check("最大会话时长恢复为整数上限",
+              s.js("return document.getElementById('pol_maxSessionHours').value") == "2147483647")
+
         s.click('#roleSeg button[data-role="admin"]')
         s.go("#/security")
         check("系统管理员直接访问 #/security 时回落首页（菜单不可见也不可通过 URL 进入）",
@@ -3787,8 +3854,10 @@ def main():
 
         # ---------- 18. 首次登录用户协议（FR-AUTH-008，在主界面弹出） ----------
         print("\n[18] 首次登录用户协议（进入主界面后弹出）")
-        s.js("sessionStorage.setItem('oms.pendingAgreement','1');"
-             "sessionStorage.removeItem('oms.agreementConfirmed');")
+        s.js("sessionStorage.setItem('oms.prototype.agreementSession','1');"
+             "localStorage.setItem('oms.prototype.agreementVersion','1');"
+             "localStorage.removeItem('oms.prototype.agreementAccepted.admin.1');"
+             "localStorage.removeItem('oms.prototype.agreementAccepted.admin.2');")
         s.nav(PAGE)
         check("带待确认标记进入主界面时自动弹出协议窗口",
               not s.js("return document.getElementById('agrMask').hidden"))
@@ -3831,24 +3900,30 @@ def main():
         s.click("#agrConfirm"); time.sleep(0.5)
         check("点「确定」后窗口关闭、可正常使用系统",
               s.js("return document.getElementById('agrMask').hidden"))
-        check("确认结果已记录（标记清除）",
-              s.js("return sessionStorage.getItem('oms.pendingAgreement')") is None
-              and s.js("return sessionStorage.getItem('oms.agreementConfirmed')") == "1")
+        accepted_v1 = s.js("return localStorage.getItem('oms.prototype.agreementAccepted.admin.1')")
+        check("确认历史按账号和协议版本记录", bool(accepted_v1))
         check("确认后给出轻提示",
               s.js("return document.querySelectorAll('#toastWrap .toast').length") >= 1)
 
-        # 取消 → 强制登出，返回登录页
-        s.js("sessionStorage.setItem('oms.pendingAgreement','1');"
-             "sessionStorage.removeItem('oms.agreementConfirmed');")
-        s.nav(PAGE)
-        check("[取消路径] 协议窗口重新弹出",
+        s.go("#/tasks")
+        check("已经确认当前版本时继续访问功能",
+              s.js("return document.getElementById('agrMask').hidden"))
+        s.js("localStorage.setItem('oms.prototype.agreementVersion','2');")
+        s.go("#/home")
+        check("在线用户下次访问时确认新版本",
               not s.js("return document.getElementById('agrMask').hidden"))
+        check("待确认期间限制主界面的键盘和鼠标操作",
+              s.js("return document.getElementById('layout').inert"))
+
+        # 取消只结束当前演示会话
         s.click("#agrCancel"); time.sleep(1.2)
         check("[取消路径] 强制登出并返回登录页",
               "login.html" in s.js("return location.href"),
               s.js("return location.href.split('/').pop()"))
-        check("[取消路径] 待确认标记已清除",
-              s.js("return sessionStorage.getItem('oms.pendingAgreement')") is None)
+        check("[取消路径] 演示会话标记已清除",
+              s.js("return sessionStorage.getItem('oms.prototype.agreementSession')") is None)
+        check("[取消路径] 旧版确认记录保留",
+              s.js("return localStorage.getItem('oms.prototype.agreementAccepted.admin.1')") == accepted_v1)
 
         s.close()
 

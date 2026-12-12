@@ -668,6 +668,12 @@
   .col-ip{ font-family:Menlo,Consolas,"Courier New",monospace; font-size:12.5px; color:var(--text-2);
            white-space:nowrap; }
   .col-dur{ white-space:nowrap; color:var(--text-2); }
+  .sess-batch-error:not([hidden]){
+    margin-bottom:14px; padding:12px 14px; color:var(--danger);
+    border:1px solid var(--danger); border-radius:var(--radius); font-size:13px;
+  }
+  .sess-batch-error ul{ margin:8px 0 0; padding:0; list-style:none; }
+  .sess-batch-error label{ display:flex; align-items:center; gap:8px; cursor:pointer; }
 
   /* ===================== 证书管理（M13） ===================== */
   .cert-name, .account-detail-link{
@@ -945,6 +951,7 @@
   }
   .pol-input:focus{ outline:none; border-color:var(--brand-500); box-shadow:var(--shadow-focus); }
   .pol-input:disabled{ background:#F5F7FB; color:var(--text-4); border-color:var(--line); }
+  #pol_maxSessionHours{ width:132px; }
   .pol-unit{ min-width:34px; font-size:12.5px; color:var(--text-3); }
   .pol-row.has-error .pol-input{ border-color:var(--danger); }
   .pol-row.has-error .pol-meta{ color:var(--danger); }
@@ -1431,7 +1438,7 @@
   <div class="agr" role="dialog" aria-modal="true" aria-labelledby="agrTitle">
     <div class="agr-head">
       <h2 id="agrTitle" data-i18n="agrTitle">用户协议</h2>
-      <p data-i18n="agrSub">首次登录需阅读并确认以下条款，确认后方可使用系统功能</p>
+      <p data-i18n="agrSub">请阅读并确认当前版本的协议，确认后可使用系统功能</p>
     </div>
     <div class="agr-body" id="agrBody" tabindex="0"></div>
     <div class="agr-foot">
@@ -1540,7 +1547,7 @@
 
       /* ---- 首次登录用户协议（FR-AUTH-008，进入首页后弹出） ---- */
       agrTitle: '用户协议',
-      agrSub: '首次登录需阅读并确认以下条款，确认后方可使用系统功能',
+      agrSub: '请阅读并确认当前版本的协议，确认后可使用系统功能',
       agrCancel: '取消',
       agrConfirm: '确定',
       agrConfirmCount: '确定（{n}）',
@@ -1635,7 +1642,8 @@
       phEmail: '请输入邮箱（选填）', phRemark: '选填',
       selGroupPh: '请选择用户组',
       resetFor: '正在为账户「{name}」重置密码',
-      pwdHint: '需满足 M15 安全策略下发的密码复杂度与最小长度（原型按至少 8 位、含大小写/数字/符号中三类校验）',
+      pwdHint: '密码需为 {min}–{max} 位，包含大写字母、小写字母、数字和特殊字符',
+      pwdHintOptionalSpecial: '密码需为 {min}–{max} 位，包含大写字母、小写字母和数字',
       groupHint: '一个账户只能归属一个用户组（FR-RG-003）',
       editGroupHint: '变更用户组后，该账户需要重新登录。',
 
@@ -1658,6 +1666,8 @@
       errNameDup: '账户名已存在',
       errEmail: '邮箱格式不正确',
       errPwdPolicy: '密码不满足复杂度要求：至少 8 位，且包含大小写字母、数字、特殊字符中的至少三类',
+      errAccountPwdPolicy: '密码不满足当前账户密码策略，请按下方要求填写',
+      errAccountPwdSame: '新密码不能与原密码相同',
       errPwdMismatch: '两次输入的密码不一致',
       errNoFile: '请先选择要导入的文件',
 
@@ -1755,20 +1765,30 @@
       sessColGroup: '用户组',
       sessColLogin: '登录时间',
       sessColOnline: '在线时间',
+      sessColChannel: '登录方式',
       sessColOp: '操作',
+      sessChannelWeb: '网页登录',
+      sessChannelToken: '机机接口',
+      sessCurrent: '当前会话',
+      sessCurrentHint: '如需结束当前会话，请退出登录',
       sessDelete: '删除',
       sessBatchDelete: '批量删除',
       sessEmpty: '暂无在线会话',
+      sessNoMatch: '没有符合筛选条件的会话',
       sessFoot: '共 {n} 个在线会话',
+      sessFootFiltered: '符合条件 {n} 个，共 {total} 个在线会话',
       sessFootHint: '会话剔除仅终止 OMS 本地会话，不触发上层业务客户端的单点登出（FR-AUTH-004）',
       delSessTitle: '删除会话',
       delSessBatchTitle: '批量删除会话',
-      delSessBody: '确认删除账户「{name}」的在线会话？该用户将被立即登出，需重新登录后方可继续使用。',
-      delSessBatchBody: '确认删除选中的 {n} 个会话？相关用户将被立即登出，需重新登录后方可继续使用。',
+      delSessBody: '确认删除账户「{name}」的这条会话？该会话将立即失效，后续访问须重新认证。',
+      delSessBatchBody: '确认删除选中的 {n} 个会话？选中的会话将立即失效，后续访问须重新认证。',
       delSessConfirm: '确认删除',
       delSessNote: '仅终止 OMS 本地会话，不触发上层业务客户端的单点登出（FR-AUTH-004）',
-      toastSessDeleted: '会话已删除，该用户需重新登录（原型演示）',
-      toastSessBatchDeleted: '已删除 {n} 个会话，相关用户需重新登录（原型演示）',
+      sessBatchRejected: '整批剔除失败，本次未剔除任何会话。取消勾选以下会话后可重试。',
+      sessRejectOffline: '会话不存在或已离线',
+      sessRejectCurrent: '当前会话须通过退出登录结束',
+      toastSessDeleted: '所选会话已失效（原型演示）',
+      toastSessBatchDeleted: '选中的 {n} 个会话已失效（原型演示）',
 
       /* ---- 证书管理（M13） ---- */
       certTitle: '证书管理',
@@ -2404,9 +2424,9 @@
       polMaxAccounts: '系统最大账户限制',
       polMinNameLen: '最短账户名长度',
       polMaxNameLen: '最长账户名长度',
-      polFailThreshold: '连续登录/密码修改失败次数，超过即被锁定',
-      polFailWindow: '登录失败周期',
-      polFailWindowHint: '在此周期内失败计算为连续失败，多次失败间隔超过这个周期不计为连续失败',
+      polFailThreshold: '登录密码校验失败阈值',
+      polFailWindow: '密码失败统计窗口',
+      polFailWindowHint: '按账号统计最近一段时间的密码校验失败，验证码错误不计入',
       polLockDuration: '账户锁定时间',
       polAllowSameName: '是否允许创建同名用户',
       polAllowSameNameHint: '仅支持与历史已删除的账户同名',
@@ -2415,17 +2435,21 @@
       polRequireSpecial: '是否必须包含特殊字符',
       polAllowUsername: '是否允许使用用户名或反向用户名',
       polWeakCheck: '是否开启弱口令检查',
-      polForceChangeOnReset: '机机账号密码被重置和首次登录时是否要求修改密码',
+      polMachineFirstLoginChange: '纯机机账号首次登录时是否要求修改密码',
       polHistoryCount: '密码与前N次不可重复',
       polNeverExpire: '密码是否永不过期',
       polMaxAge: '密码最长使用时间',
-      polChangeInterval: '密码修改间隔时间',
+      polChangeInterval: '主动改密最短间隔',
       polExpireWarn: '到期N天前警告',
       polSessionTimeout: '会话超时时间',
+      polMaxSessionHours: '最大会话时长',
+      polMaxSessionHoursHint: '从登录起算，修改仅对新会话生效',
       polMaxSessions: '单个账户创建会话上限',
       polErrRange: '取值需在 {min}-{max} 之间',
       polErrEmpty: '此项为必填',
       polErrLen: '最短长度不能大于最长长度',
+      polErrSessionHours: '请输入 {min}-{max} 之间的整数小时数',
+      polErrIdleOverMax: '会话空闲超时不能超过最大会话时长',
       toastSecSaved: '安全策略已保存（原型演示，未提交后端）',
       toastSecReset: '已恢复默认值（原型演示）',
     },
@@ -2480,7 +2504,7 @@
 
       /* ---- First-sign-in user agreement (FR-AUTH-008, shown in the main UI) ---- */
       agrTitle: 'User Agreement',
-      agrSub: 'Please read and accept the following terms before using the system',
+      agrSub: 'Read and accept the current agreement to use the system.',
       agrCancel: 'Cancel',
       agrConfirm: 'Accept',
       agrConfirmCount: 'Accept ({n})',
@@ -2575,7 +2599,8 @@
       phEmail: 'Enter the email address (optional)', phRemark: 'Optional',
       selGroupPh: 'Select a user group',
       resetFor: 'Resetting the password for "{name}"',
-      pwdHint: 'Must meet the password policy from M15 (prototype checks: 8+ chars, 3 of 4 character classes)',
+      pwdHint: 'Use {min}–{max} characters including uppercase, lowercase, a digit and a special character',
+      pwdHintOptionalSpecial: 'Use {min}–{max} characters including uppercase, lowercase and a digit',
       groupHint: 'An account belongs to exactly one user group (FR-RG-003)',
       editGroupHint: 'Changing the user group requires this account to sign in again.',
 
@@ -2598,6 +2623,8 @@
       errNameDup: 'This account name already exists',
       errEmail: 'Invalid email address',
       errPwdPolicy: 'Password too weak: 8+ characters with at least 3 of upper case, lower case, digit, symbol',
+      errAccountPwdPolicy: 'The password does not meet the active account password policy.',
+      errAccountPwdSame: 'The new password must differ from the current password.',
       errPwdMismatch: 'The two passwords do not match',
       errNoFile: 'Please choose a file to import first',
 
@@ -2695,20 +2722,30 @@
       sessColGroup: 'User Group',
       sessColLogin: 'Signed In At',
       sessColOnline: 'Online For',
+      sessColChannel: 'Sign-in Method',
       sessColOp: 'Actions',
+      sessChannelWeb: 'Web',
+      sessChannelToken: 'Machine API',
+      sessCurrent: 'Current Session',
+      sessCurrentHint: 'Sign out to end your current session',
       sessDelete: 'Delete',
       sessBatchDelete: 'Delete selected',
       sessEmpty: 'No online sessions',
+      sessNoMatch: 'No sessions match the filters',
       sessFoot: '{n} online sessions',
+      sessFootFiltered: '{n} of {total} online sessions match',
       sessFootHint: 'Terminating a session only ends the OMS local session; single logout on upstream business clients is not triggered (FR-AUTH-004)',
       delSessTitle: 'Delete Session',
       delSessBatchTitle: 'Delete Sessions',
-      delSessBody: 'Delete the online session of "{name}"? The user is signed out immediately and must sign in again.',
-      delSessBatchBody: 'Delete the {n} selected sessions? Those users are signed out immediately and must sign in again.',
+      delSessBody: 'Delete this session for "{name}"? It will end immediately and require reauthentication.',
+      delSessBatchBody: 'Delete the {n} selected sessions? They will end immediately and require reauthentication.',
       delSessConfirm: 'Delete',
       delSessNote: 'Only the OMS local session ends; single logout on upstream business clients is not triggered (FR-AUTH-004)',
-      toastSessDeleted: 'Session deleted, the user must sign in again (prototype)',
-      toastSessBatchDeleted: '{n} sessions deleted, those users must sign in again (prototype)',
+      sessBatchRejected: 'No sessions were terminated. Deselect the following sessions and try again.',
+      sessRejectOffline: 'Session is missing or already offline',
+      sessRejectCurrent: 'Sign out to end the current session',
+      toastSessDeleted: 'Selected session ended (prototype)',
+      toastSessBatchDeleted: '{n} selected sessions ended (prototype)',
 
       /* ---- Certificates (M13) ---- */
       certTitle: 'Certificates',
@@ -3344,9 +3381,9 @@
       polMaxAccounts: 'Maximum number of accounts',
       polMinNameLen: 'Minimum account name length',
       polMaxNameLen: 'Maximum account name length',
-      polFailThreshold: 'Consecutive sign-in / password-change failures before lockout',
-      polFailWindow: 'Failure counting window',
-      polFailWindowHint: 'Failures within this window count as consecutive; a longer gap resets the count',
+      polFailThreshold: 'Incorrect password attempts before lockout',
+      polFailWindow: 'Password failure counting window',
+      polFailWindowHint: 'Counts recent incorrect passwords per account. Verification code errors are excluded',
       polLockDuration: 'Account lock duration',
       polAllowSameName: 'Allow reusing a name of a deleted account',
       polAllowSameNameHint: 'Only names of previously deleted accounts may be reused',
@@ -3355,17 +3392,21 @@
       polRequireSpecial: 'Require special characters',
       polAllowUsername: 'Allow the account name or its reverse in the password',
       polWeakCheck: 'Enable weak-password check',
-      polForceChangeOnReset: 'Require a password change for machine accounts after reset and at first sign-in',
+      polMachineFirstLoginChange: 'Require a password change at first sign-in for machine-only accounts',
       polHistoryCount: 'Password must differ from the previous N',
       polNeverExpire: 'Password never expires',
       polMaxAge: 'Maximum password age',
-      polChangeInterval: 'Minimum interval between password changes',
+      polChangeInterval: 'Minimum interval for voluntary password changes',
       polExpireWarn: 'Warn N days before expiry',
       polSessionTimeout: 'Session idle timeout',
+      polMaxSessionHours: 'Maximum session duration',
+      polMaxSessionHoursHint: 'Measured from sign-in. Changes apply to new sessions',
       polMaxSessions: 'Maximum sessions per account',
       polErrRange: 'Value must be between {min} and {max}',
       polErrEmpty: 'This field is required',
       polErrLen: 'The minimum cannot exceed the maximum',
+      polErrSessionHours: 'Enter a whole number of hours between {min} and {max}',
+      polErrIdleOverMax: 'The session idle timeout cannot exceed the maximum session duration',
       toastSecSaved: 'Security policy saved (prototype, nothing submitted)',
       toastSecReset: 'Defaults restored (prototype)',
     }
@@ -3805,9 +3846,9 @@
     { op: { zh: '导入账户', en: 'Import accounts' },       tk: 'batch',         tn: '20261012-01',         user: 'admin',      ip: '10.20.30.41', type: 'seclog', ok: true,  at: '2026-10-12 16:30:11' },
     { op: { zh: '导出操作日志', en: 'Export operation logs' }, tk: 'log',       tn: '',                    user: 'secauditor', ip: '10.20.30.63', type: 'oplog',  ok: true,  at: '2026-10-12 17:05:26' },
     { op: { zh: '修改账户', en: 'Edit account' },          tk: 'account',       tn: 'wangfang',            user: 'admin',      ip: '10.20.30.41', type: 'seclog', ok: true,  at: '2026-10-12 17:22:40' },
-    { op: { zh: '查看在线用户', en: 'View online users' }, tk: 'session',       tn: '',                    user: 'secadmin',   ip: '10.20.30.52', type: 'oplog',  ok: true,  at: '2026-10-12 18:01:03' },
+    { op: { zh: '查看在线用户', en: 'View online users' }, tk: 'session',       tn: '',                    user: 'admin',      ip: '10.20.30.41', type: 'oplog',  ok: true,  at: '2026-10-12 18:01:03' },
     { op: { zh: '删除账户', en: 'Delete account' },        tk: 'account',       tn: 'testuser',            user: 'admin',      ip: '10.20.30.41', type: 'seclog', ok: false, at: '2026-10-12 18:14:55' },
-    { op: { zh: '会话剔除', en: 'Terminate session' },     tk: 'account',       tn: 'sunlei',              user: 'secadmin',   ip: '10.20.30.52', type: 'seclog', ok: true,  at: '2026-10-11 14:38:12' }
+    { op: { zh: '会话剔除', en: 'Terminate session' },     tk: 'account',       tn: 'sunlei',              user: 'admin',      ip: '10.20.30.41', type: 'seclog', ok: true,  at: '2026-10-11 14:38:12' }
   ];
 
   var LOG_PAGE_SIZE = 10;
@@ -3976,6 +4017,7 @@
   /* ===================== 安全策略（M15）：字段定义 =====================
      每项 = 展示名（i18n key）+ 取值范围（min/max，或布尔）+ 默认值
      dep: [开关字段, 值] 表示该开关取此值时本项可编辑，否则置灰 */
+  var MAX_SESSION_HOURS = 2147483647;
   var POLICY = {
     account: [
       { id: 'maxAccounts',    key: 'polMaxAccounts',    type: 'int',  min: 0,  max: 1024, def: 50, unit: 'unitCount' },
@@ -3984,7 +4026,7 @@
       { id: 'failThreshold',  key: 'polFailThreshold',  type: 'int',  min: 3,  max: 5,    def: 5,  unit: 'unitTimes' },
       { id: 'failWindow',     key: 'polFailWindow',     type: 'int',  min: 3,  max: 30,   def: 5,  unit: 'unitMin',
         hint: 'polFailWindowHint' },
-      { id: 'lockDuration',   key: 'polLockDuration',   type: 'int',  min: 10, max: 30,   def: 10, unit: 'unitMin' },
+      { id: 'lockDuration',   key: 'polLockDuration',   type: 'int',  min: 5, max: 30,    def: 5, unit: 'unitMin' },
       { id: 'allowSameName',  key: 'polAllowSameName',  type: 'bool', def: false, hint: 'polAllowSameNameHint' }
     ],
     password: [
@@ -3993,7 +4035,7 @@
       { id: 'requireSpecial',      key: 'polRequireSpecial',      type: 'bool', def: true },
       { id: 'allowUsername',       key: 'polAllowUsername',       type: 'bool', def: false },
       { id: 'weakCheck',           key: 'polWeakCheck',           type: 'bool', def: true },
-      { id: 'forceChangeOnReset',  key: 'polForceChangeOnReset',  type: 'bool', def: false },
+      { id: 'machineFirstLoginChange', key: 'polMachineFirstLoginChange', type: 'bool', def: false },
       { id: 'historyCount',        key: 'polHistoryCount',        type: 'int',  min: 0,  max: 5,   def: 5,  unit: 'unitTimes' },
       { id: 'neverExpire',         key: 'polNeverExpire',         type: 'bool', def: false },
       { id: 'maxAge',              key: 'polMaxAge',              type: 'int',  min: 30, max: 999, def: 90, unit: 'unitDay',
@@ -4004,6 +4046,8 @@
     ],
     session: [
       { id: 'sessionTimeout', key: 'polSessionTimeout', type: 'int', min: 5, max: 120, def: 10, unit: 'unitMin' },
+      { id: 'maxSessionHours', key: 'polMaxSessionHours', type: 'int', min: 1,
+        max: MAX_SESSION_HOURS, def: MAX_SESSION_HOURS, unit: 'unitHour', hint: 'polMaxSessionHoursHint' },
       { id: 'maxSessions',    key: 'polMaxSessions',    type: 'int', min: 1, max: 50,  def: 10, unit: 'unitCount' }
     ]
   };
@@ -4017,6 +4061,20 @@
   });
 
   var accountNameMaxLength = polValues.maxNameLen;  // 开户使用已保存的策略，不读取未保存的表单值
+  var accountPasswordRules = configuredAccountPasswordRules();
+
+  function configuredAccountPasswordRules() {
+    return {
+      min: polValues.minPwdLen,
+      max: polValues.maxPwdLen,
+      requireSpecial: String(polValues.requireSpecial) === 'true'
+    };
+  }
+
+  function accountPasswordHint() {
+    var key = accountPasswordRules.requireSpecial ? 'pwdHint' : 'pwdHintOptionalSpecial';
+    return tf(key, accountPasswordRules);
+  }
 
   function fieldsOf(grp) { return POLICY[grp]; }
   function fieldById(id) {
@@ -4026,6 +4084,12 @@
   function isFieldEnabled(f) {
     if (!f.dep) return true;
     return String(polValues[f.dep[0]]) === String(f.dep[1]);
+  }
+
+  function polFieldMeta(f) {
+    var meta = (f.type === 'int') ? tf('secRange', { min: f.min, max: f.max }) : '';
+    if (!f.hint) return meta;
+    return meta ? t(f.hint) + ' · ' + meta : t(f.hint);
   }
 
   function polRowHTML(f) {
@@ -4044,8 +4108,7 @@
              (isFieldEnabled(f) ? '' : ' disabled') + ' />' +
              '<span class="pol-unit">' + (t(f.unit) || '') + '</span>';
     }
-    var meta = (f.type === 'int') ? tf('secRange', { min: f.min, max: f.max }) : '';
-    if (f.hint) meta = meta ? (t(f.hint) + ' · ' + meta) : t(f.hint);
+    var meta = polFieldMeta(f);
     return '<div class="pol-row' + (isFieldEnabled(f) ? '' : ' is-disabled') +
              '" data-field="' + f.id + '">' +
       '<div class="pol-label">' +
@@ -4110,12 +4173,13 @@
         });
       });
       accountNameMaxLength = polValues.maxNameLen;
+      accountPasswordRules = configuredAccountPasswordRules();
       renderSecurityPage();
       toast(t('toastSecReset'), 'ok');
     });
   }
 
-  /* 保存校验：数值需落在取值范围内，且最短长度不得大于最长长度 */
+  /* 保存校验：先检查单项取值，再检查各策略字段之间的约束 */
   function saveSecurityPolicy() {
     var bad = null;
     ['account', 'password', 'session'].forEach(function (grp) {
@@ -4132,12 +4196,15 @@
           return;
         }
         var n = Number(v);
-        if (n < f.min || n > f.max || (f.id === 'maxNameLen' && !Number.isInteger(n))) {
+        var wholeHours = f.id === 'maxSessionHours';
+        if (n < f.min || n > f.max || ((wholeHours || f.id === 'maxNameLen') && !Number.isInteger(n))) {
           row.classList.add('has-error');
-          row.querySelector('.pol-meta').textContent = tf('polErrRange', { min: f.min, max: f.max });
+          var rangeError = wholeHours ? 'polErrSessionHours' : 'polErrRange';
+          row.querySelector('.pol-meta').textContent = tf(rangeError, { min: f.min, max: f.max });
           bad = bad || f;
           return;
         }
+        row.querySelector('.pol-meta').textContent = polFieldMeta(f);
         polValues[f.id] = n;
       });
     });
@@ -4147,12 +4214,19 @@
       passwordRow.querySelector('.pol-meta').textContent = t('polErrLen');
       bad = bad || fieldById('maxPwdLen');
     }
+    if (!bad && polValues.sessionTimeout > polValues.maxSessionHours * 60) {
+      var idleRow = content.querySelector('[data-field="sessionTimeout"]');
+      idleRow.classList.add('has-error');
+      idleRow.querySelector('.pol-meta').textContent = t('polErrIdleOverMax');
+      bad = fieldById('sessionTimeout');
+    }
     if (bad) {
       var first = content.querySelector('.pol-row.has-error');
       if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
     accountNameMaxLength = polValues.maxNameLen;
+    accountPasswordRules = configuredAccountPasswordRules();
     toast(t('toastSecSaved'), 'ok');
   }
 
@@ -4601,21 +4675,24 @@
   }
 
   /* ===================== 会话管理（M02 FR-AUTH-004 在线用户查询与剔除） =====================
-     列：账户名称 / 客户端IP地址 / 用户组 / 登录时间 / 在线时间 / 操作（删除）
-     行首勾选框支持多选 + 批量删除；会话剔除仅终止 OMS 本地会话，不触发上层业务客户端的单点登出。
-     一个账户可有多个会话：不同浏览器或无痕模式各自建立独立会话（M15 会话策略按会话数量判定）。 */
+     网页登录和机机会话共用列表。原型以会话 ID 标记正在使用的系统管理员会话。
+     行首勾选框支持多选 + 批量删除；剔除仅终止 OMS 本地会话。 */
   var SESSION_NOW = new Date(2026, 9, 13, 14, 0, 0);   // 原型基准时刻，用于计算「在线时间」
+  var currentAdminSessionId = 'sess-7';
   var SESSIONS = [
-    { id: 'sess-1', name: 'secauditor', ip: '10.20.30.71',  group: 'g-secauditor', loginAt: '2026-10-13 13:48:10' },
-    { id: 'sess-2', name: 'chenjing',   ip: '10.20.30.63',  group: 'g-readonly',   loginAt: '2026-10-13 13:22:55' },
-    { id: 'sess-3', name: 'secadmin',   ip: '10.20.30.52',  group: 'g-secadmin',   loginAt: '2026-10-13 11:40:07' },
-    { id: 'sess-4', name: 'zhangwei',   ip: '10.20.30.102', group: 'g-ops',        loginAt: '2026-10-13 10:12:30' },
-    { id: 'sess-5', name: 'wangfang',   ip: '10.20.30.88',  group: 'g-ops',        loginAt: '2026-10-13 09:05:44' },
-    { id: 'sess-6', name: 'zhangwei',   ip: '10.20.30.77',  group: 'g-ops',        loginAt: '2026-10-13 08:30:12' },
-    { id: 'sess-7', name: 'admin',      ip: '10.20.30.41',  group: 'g-sysadmin',   loginAt: '2026-10-13 08:00:00' }
+    { id: 'sess-1', name: 'secauditor', ip: '10.20.30.71',  group: 'g-secauditor', loginAt: '2026-10-13 13:48:10', channel: 'web' },
+    { id: 'sess-2', name: 'chenjing',   ip: '10.20.30.63',  group: 'g-readonly',   loginAt: '2026-10-13 13:22:55', channel: 'web' },
+    { id: 'sess-3', name: 'secadmin',   ip: '10.20.30.52',  group: 'g-secadmin',   loginAt: '2026-10-13 11:40:07', channel: 'web' },
+    { id: 'sess-4', name: 'zhangwei',   ip: '10.20.30.102', group: 'g-ops',        loginAt: '2026-10-13 10:12:30', channel: 'web' },
+    { id: 'sess-5', name: 'wangfang',   ip: '10.20.30.88',  group: 'g-ops',        loginAt: '2026-10-13 09:05:44', channel: 'web' },
+    { id: 'sess-6', name: 'zhangwei',   ip: '10.20.30.77',  group: 'g-ops',        loginAt: '2026-10-13 08:30:12', channel: 'token' },
+    { id: 'sess-7', name: 'admin',      ip: '10.20.30.41',  group: 'g-sysadmin',   loginAt: '2026-10-13 08:00:00', channel: 'web' },
+    { id: 'sess-8', name: 'admin',      ip: '10.20.30.45',  group: 'g-sysadmin',   loginAt: '2026-10-13 07:55:00', channel: 'web' }
   ];
 
-  var sessSelected = {};                 // 已勾选的会话 id
+  var sessFilter = { name: '', group: '', ip: '' };
+  var sessSelected = {};                 // 已勾选会话的快照，供校验失败后识别原目标
+  var sessBatchFailures = [];
 
   /* 用初始演示会话补齐样例账户的最近登录时间，后续剔除会话时保留登录时间。 */
   SESSIONS.forEach(function (session) {
@@ -4626,17 +4703,28 @@
   });
 
   var SESS_COLUMNS = ['sessColName', 'sessColIp', 'sessColGroup',
-                      'sessColLogin', 'sessColOnline', 'sessColOp'];
+                      'sessColLogin', 'sessColOnline', 'sessColChannel', 'sessColOp'];
   function sessColSpan() { return SESS_COLUMNS.length + 1; }
 
   function findSession(id) {
     return SESSIONS.filter(function (s) { return s.id === id; })[0];
   }
+  function canKickSession(s) {
+    return s.id !== currentAdminSessionId;
+  }
   function selectedSessIds() {
-    return Object.keys(sessSelected).filter(function (id) {
-      if (!sessSelected[id]) return false;
-      if (!findSession(id)) { delete sessSelected[id]; return false; }   // 会话已被剔除时清理残留勾选
-      return true;
+    return Object.keys(sessSelected);
+  }
+
+  function filteredSessions() {
+    var name = sessFilter.name.trim().toLowerCase();
+    var ip = sessFilter.ip.trim().toLowerCase();
+    return SESSIONS.filter(function (s) {
+      return (!name || s.name.toLowerCase().includes(name)) &&
+             (!sessFilter.group || s.group === sessFilter.group) &&
+             (!ip || s.ip.toLowerCase() === ip);
+    }).sort(function (a, b) {
+      return b.loginAt.localeCompare(a.loginAt);
     });
   }
 
@@ -4662,28 +4750,35 @@
   }
 
   function sessRowHTML(s) {
+    var canKick = canKickSession(s);
+    var channelKey = s.channel === 'token' ? 'sessChannelToken' : 'sessChannelWeb';
     return '<tr data-sid="' + esc(s.id) + '">' +
       '<td class="col-check">' +
         '<input type="checkbox" class="row-check" data-sid="' + esc(s.id) + '"' +
-        (sessSelected[s.id] ? ' checked' : '') + ' /></td>' +
+        (canKick ? (sessSelected[s.id] ? ' checked' : '') :
+          ' disabled aria-label="' + esc(t('sessCurrentHint')) + '"') + ' /></td>' +
       '<td><span class="cell-name"><b>' + esc(s.name) + '</b></span></td>' +
       '<td class="col-ip">' + esc(s.ip) + '</td>' +
       '<td class="col-group">' + esc(groupName(s.group)) + '</td>' +
       '<td class="col-ip">' + esc(s.loginAt) + '</td>' +
       '<td class="col-dur">' + esc(sessOnlineText(s)) + '</td>' +
+      '<td>' + t(channelKey) + '</td>' +
       '<td><div class="row-actions">' +
-        '<button type="button" class="link-btn is-danger" data-sdel="' + esc(s.id) + '">' +
-          t('sessDelete') + '</button>' +
+        (canKick ? '<button type="button" class="link-btn is-danger" data-sdel="' + esc(s.id) + '">' +
+          t('sessDelete') + '</button>' :
+          '<span title="' + esc(t('sessCurrentHint')) + '">' + t('sessCurrent') + '</span>') +
       '</div></td>' +
     '</tr>';
   }
 
   function sessEmptyHTML() {
+    var message = SESSIONS.length ? 'sessNoMatch' : 'sessEmpty';
     return '<tr><td colspan="' + sessColSpan() +
-      '" style="text-align:center;color:var(--text-3);padding:38px 0;">' + t('sessEmpty') + '</td></tr>';
+      '" style="text-align:center;color:var(--text-3);padding:38px 0;">' + t(message) + '</td></tr>';
   }
 
   function renderSessionPage() {
+    var rows = filteredSessions();
     content.innerHTML =
       '<div class="page-head-row">' +
         '<div class="page-head">' +
@@ -4691,13 +4786,28 @@
           '<p class="page-sub">' + t('sessSub') + '</p>' +
         '</div>' +
         '<div class="page-actions">' +
-          '<button type="button" class="btn btn-danger" id="btnSessBatchDelete"' +
-            (selectedSessIds().length ? '' : ' disabled') + '>' + t('sessBatchDelete') +
-            '<span class="batch-count" id="sessBatchCount">' +
-              (selectedSessIds().length ? '（' + selectedSessIds().length + '）' : '') +
-            '</span></button>' +
+          '<button type="button" class="btn btn-danger" id="btnSessBatchDelete" disabled>' +
+            t('sessBatchDelete') + '<span class="batch-count" id="sessBatchCount"></span></button>' +
         '</div>' +
       '</div>' +
+
+      '<div class="filter-bar">' +
+        '<label class="filter-item"><span>' + t('sessColName') + '</span>' +
+          '<input class="input-sm input-search" id="sessFilter_name" type="search" value="' +
+            esc(sessFilter.name) + '" /></label>' +
+        '<label class="filter-item"><span>' + t('sessColGroup') + '</span>' +
+          '<select class="input-sm" id="sessFilter_group">' +
+            filterOptions(GROUPS.map(function (g) {
+              return { v: g.id, label: groupName(g.id) };
+            }), sessFilter.group, 'accAll') +
+          '</select></label>' +
+        '<label class="filter-item"><span>' + t('sessColIp') + '</span>' +
+          '<input class="input-sm input-search" id="sessFilter_ip" type="search" value="' +
+            esc(sessFilter.ip) + '" /></label>' +
+        '<button type="button" class="btn" id="sessFilterReset">' + t('accFilterReset') + '</button>' +
+      '</div>' +
+
+      '<div class="sess-batch-error" id="sessBatchError" role="alert" hidden></div>' +
 
       '<div class="table-card">' +
         '<div class="table-scroll"><table class="data">' +
@@ -4706,70 +4816,117 @@
               'aria-label="' + esc(t('accSelectAll')) + '" /></th>' +
             SESS_COLUMNS.map(function (k) { return '<th>' + t(k) + '</th>'; }).join('') +
           '</tr></thead>' +
-          '<tbody>' + (SESSIONS.length ? SESSIONS.map(sessRowHTML).join('') : sessEmptyHTML()) +
+          '<tbody>' + (rows.length ? rows.map(sessRowHTML).join('') : sessEmptyHTML()) +
           '</tbody>' +
         '</table></div>' +
         '<div class="table-foot">' +
-          '<span>' + tf('sessFoot', { n: SESSIONS.length }) + '</span>' +
+          '<span id="sessResultCount"></span>' +
           '<span class="filter-spacer"></span>' +
           '<span>' + t('sessFootHint') + '</span>' +
         '</div>' +
       '</div>';
 
+    bindSessionFilters();
     $('sessCheckAll').addEventListener('change', function () {
-      var on = $('sessCheckAll').checked;
-      SESSIONS.forEach(function (s) {
-        if (on) sessSelected[s.id] = true; else delete sessSelected[s.id];
+      var on = this.checked;
+      filteredSessions().filter(canKickSession).forEach(function (s) {
+        if (on) sessSelected[s.id] = s; else delete sessSelected[s.id];
       });
       rerenderSessionTable();
     });
     $('btnSessBatchDelete').addEventListener('click', openSessionBatchDeleteModal);
-    bindSessionRows();
+    bindSessionRows(rows);
+    syncSessSelectionUI(rows);
   }
 
-  function bindSessionRows() {
-    content.querySelectorAll('.row-check').forEach(function (cb) {
+  function bindSessionFilters() {
+    Object.keys(sessFilter).forEach(function (field) {
+      $('sessFilter_' + field).addEventListener(field === 'group' ? 'change' : 'input', function () {
+        sessFilter[field] = this.value;
+        rerenderSessionTable(true);
+      });
+    });
+    $('sessFilterReset').addEventListener('click', function () {
+      Object.keys(sessFilter).forEach(function (field) {
+        sessFilter[field] = '';
+        $('sessFilter_' + field).value = '';
+      });
+      rerenderSessionTable(true);
+    });
+  }
+
+  function bindSessionRows(rows) {
+    content.querySelectorAll('.row-check:not(:disabled)').forEach(function (cb) {
       cb.addEventListener('change', function () {
         var id = cb.getAttribute('data-sid');
-        if (cb.checked) sessSelected[id] = true; else delete sessSelected[id];
-        syncSessSelectionUI();
+        if (cb.checked) {
+          sessSelected[id] = rows.find(function (s) { return s.id === id; });
+        } else {
+          delete sessSelected[id];
+        }
+        syncSessSelectionUI(rows);
       });
     });
     content.querySelectorAll('[data-sdel]').forEach(function (b) {
       b.addEventListener('click', function () {
         var s = findSession(b.getAttribute('data-sdel'));
-        if (s) openSessionDeleteModal(s);
+        if (s && canKickSession(s)) openSessionDeleteModal(s);
       });
     });
   }
 
-  /* 只重绘表体：勾选与剔除后同步勾选态、按钮与页脚 */
-  function rerenderSessionTable() {
+  /* 只重绘表体，保留筛选输入焦点，批量操作仅作用于当前结果。 */
+  function rerenderSessionTable(filterChanged) {
     var tbody = content.querySelector('table.data tbody');
     if (!tbody) return;
-    tbody.innerHTML = SESSIONS.length ? SESSIONS.map(sessRowHTML).join('') : sessEmptyHTML();
-    bindSessionRows();
-    syncSessSelectionUI();
+    var rows = filteredSessions();
+    if (filterChanged) {
+      var visibleIds = new Set(rows.map(function (s) { return s.id; }));
+      selectedSessIds().forEach(function (id) {
+        if (!visibleIds.has(id)) delete sessSelected[id];
+      });
+    }
+    tbody.innerHTML = rows.length ? rows.map(sessRowHTML).join('') : sessEmptyHTML();
+    bindSessionRows(rows);
+    syncSessSelectionUI(rows);
   }
 
-  function syncSessSelectionUI() {
+  function syncSessSelectionUI(rows) {
     var n = selectedSessIds().length;
+    var selectable = rows.filter(canKickSession);
+    var visibleSelected = selectable.filter(function (s) { return sessSelected[s.id]; }).length;
     var btn = $('btnSessBatchDelete');
-    if (btn) {
-      btn.disabled = n === 0;
-      var c = $('sessBatchCount');
-      if (c) c.textContent = n ? '（' + n + '）' : '';
-    }
+    btn.disabled = n === 0;
+    $('sessBatchCount').textContent = n ? '（' + n + '）' : '';
     var all = $('sessCheckAll');
-    if (all) {
-      all.checked = SESSIONS.length > 0 && n === SESSIONS.length;
-      all.indeterminate = n > 0 && n < SESSIONS.length;
-    }
-    var foot = content.querySelector('.table-foot span');
-    if (foot) {
-      foot.textContent = tf('sessFoot', { n: SESSIONS.length }) +
-        (n ? ' · ' + tf('accFootSelected', { n: n }) : '');
-    }
+    all.disabled = selectable.length === 0;
+    all.checked = selectable.length > 0 && visibleSelected === selectable.length;
+    all.indeterminate = visibleSelected > 0 && visibleSelected < selectable.length;
+    var countKey = rows.length === SESSIONS.length ? 'sessFoot' : 'sessFootFiltered';
+    $('sessResultCount').textContent = tf(countKey, { n: rows.length, total: SESSIONS.length }) +
+      (n ? ' · ' + tf('accFootSelected', { n: n }) : '');
+    renderSessionBatchFailures();
+  }
+
+  function renderSessionBatchFailures() {
+    sessBatchFailures = sessBatchFailures.filter(function (failure) {
+      return sessSelected[failure.session.id];
+    });
+    var notice = $('sessBatchError');
+    notice.hidden = sessBatchFailures.length === 0;
+    notice.innerHTML = notice.hidden ? '' : '<div>' + t('sessBatchRejected') + '</div><ul>' +
+      sessBatchFailures.map(function (failure) {
+        var session = failure.session;
+        return '<li><label><input type="checkbox" checked data-failed-sid="' + esc(session.id) +
+          '" />' + esc(session.name) + ' · ' + esc(session.ip) + ' · ' +
+          esc(session.loginAt) + ' · ' + t(failure.reason) + '</label></li>';
+      }).join('') + '</ul>';
+    notice.querySelectorAll('[data-failed-sid]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        delete sessSelected[cb.getAttribute('data-failed-sid')];
+        rerenderSessionTable();
+      });
+    });
   }
 
   /* 锁定、重置密码、删除账户或变更用户组时终止其在线会话。 */
@@ -4784,46 +4941,59 @@
     dropSessionsOf([account.name]);
   }
 
-  var sessPending = [];                  // 待剔除的会话 id
   function openSessionDeleteModal(s) {
-    sessPending = [s.id];
     openConfirmModal({
       title: t('delSessTitle'),
       bodyHTML: '<p>' + tf('delSessBody', { name: esc(s.name) }) + '</p>' +
                 '<ul><li>' + t('delSessNote') + '</li></ul>',
       confirmText: t('delSessConfirm'),
       danger: true,
-      onConfirm: function () { deleteSessions(sessPending); }
+      onConfirm: function () { deleteSessions([s], false); }
     });
   }
 
   function openSessionBatchDeleteModal() {
-    var ids = selectedSessIds();
-    if (!ids.length) return;
-    sessPending = ids;
-    var names = ids.map(function (id) { return findSession(id).name; })
-                   .filter(function (v, i, a) { return a.indexOf(v) === i; });
+    var sessions = selectedSessIds().map(function (id) { return sessSelected[id]; });
+    if (!sessions.length) return;
+    var names = Array.from(new Set(sessions.map(function (s) { return s.name; })));
     openConfirmModal({
       title: t('delSessBatchTitle'),
-      bodyHTML: '<p>' + tf('delSessBatchBody', { n: ids.length }) + '</p>' +
+      bodyHTML: '<p>' + tf('delSessBatchBody', { n: sessions.length }) + '</p>' +
                 '<p class="batch-list">' + names.map(esc).join('、') + '</p>' +
                 '<ul><li>' + t('delSessNote') + '</li></ul>',
       confirmText: t('delSessConfirm'),
       danger: true,
-      onConfirm: function () { deleteSessions(sessPending); }
+      onConfirm: function () { deleteSessions(sessions, true); }
     });
   }
 
-  function deleteSessions(ids) {
-    var n = ids.length;
-    SESSIONS = SESSIONS.filter(function (s) { return ids.indexOf(s.id) === -1; });
+  function deleteSessions(sessions, isBatch) {
+    // 在修改演示数据之前校验整组目标，模拟服务端的确认时校验。
+    var failures = [];
+    sessions.forEach(function (session) {
+      var live = findSession(session.id);
+      if (!live) failures.push({ session: session, reason: 'sessRejectOffline' });
+      else if (!canKickSession(live)) failures.push({ session: session, reason: 'sessRejectCurrent' });
+    });
+    if (failures.length) {
+      if (isBatch) {
+        sessBatchFailures = failures;
+        renderSessionPage();
+      } else {
+        renderSessionPage();
+        toast(t(failures[0].reason));
+      }
+      return;
+    }
+    var ids = new Set(sessions.map(function (s) { return s.id; }));
+    SESSIONS = SESSIONS.filter(function (s) { return !ids.has(s.id); });
     ids.forEach(function (id) { delete sessSelected[id]; });
-    // 会话终止后账户不再处于在线状态，账户管理页的在线状态列保持一致
+    // 账户的最后一个有效会话结束后才转为离线。
     ACCOUNTS.forEach(function (a) {
       a.online = SESSIONS.some(function (s) { return s.name === a.name; });
     });
     renderSessionPage();
-    toast(n > 1 ? tf('toastSessBatchDeleted', { n: n }) : t('toastSessDeleted'), 'ok');
+    toast(isBatch ? tf('toastSessBatchDeleted', { n: ids.size }) : t('toastSessDeleted'), 'ok');
   }
 
   /* ===================== 证书管理（M13） =====================
@@ -7511,7 +7681,8 @@
               esc(opts.value || '') + '" />';
     } else if (opts.type === 'password') {
       inner = '<div class="f-row">' +
-        '<input class="f-input" id="' + id + '" type="password" autocomplete="new-password" ' +
+        '<input class="f-input" id="' + id + '" type="password" autocomplete="' +
+               (id === 'fOldPwd' ? 'current-password' : 'new-password') + '" ' +
                'placeholder="' + esc(opts.ph || '') + '" />' +
         '<button type="button" class="f-eye" data-eye="' + id + '" aria-label="' + t('showPwd') + '">' +
           icon('eye') + '</button></div>';
@@ -7523,7 +7694,8 @@
     return '<div class="f-field" data-field="' + id + '">' +
       '<label class="f-label" for="' + id + '">' + t(labelKey) + required + '</label>' +
       inner +
-      (opts.hint ? '<p class="f-hint">' + t(opts.hint) + '</p>' : '') +
+      (opts.hintText ? '<p class="f-hint">' + esc(opts.hintText) + '</p>' :
+        (opts.hint ? '<p class="f-hint">' + t(opts.hint) + '</p>' : '')) +
       '<p class="f-error"></p>' +
     '</div>';
   }
@@ -7566,7 +7738,7 @@
     if (drawerState.mode === 'create') {
       return fField('fName', 'fAccountName', { required: true, ph: t('phAccountName') }) +
              fField('fPwd', 'fPassword', { required: true, type: 'password',
-                                           ph: t('phPassword'), hint: 'pwdHint' }) +
+                                           ph: t('phPassword'), hintText: accountPasswordHint() }) +
              fField('fPwd2', 'fPassword2', { required: true, type: 'password', ph: t('phPassword2') }) +
              fField('fEmail', 'fEmail', { ph: t('phEmail') }) +
              fField('fGroup', 'fGroup', { required: true, type: 'select',
@@ -8128,14 +8300,14 @@
     if (drawerState.mode === 'selfpwd') {
       return fField('fOldPwd', 'fOldPwd', { required: true, type: 'password', ph: t('phOldPwd') }) +
              fField('fPwd', 'fNewPwd', { required: true, type: 'password',
-                                         ph: t('phPassword'), hint: 'pwdHint' }) +
+                                         ph: t('phPassword'), hintText: accountPasswordHint() }) +
              fField('fPwd2', 'fNewPwd2', { required: true, type: 'password', ph: t('phPassword2') });
     }
     if (drawerState.mode === 'reset') {
       return '<p class="f-hint" style="margin:0 0 16px;">' +
                tf('resetFor', { name: a.name }) + '</p>' +
              fField('fPwd', 'fNewPwd', { required: true, type: 'password',
-                                         ph: t('phPassword'), hint: 'pwdHint' }) +
+                                         ph: t('phPassword'), hintText: accountPasswordHint() }) +
              fField('fPwd2', 'fNewPwd2', { required: true, type: 'password', ph: t('phPassword2') });
     }
     /* import */
@@ -8614,6 +8786,12 @@
     return n >= 3;
   }
 
+  function accountPasswordOk(p) {
+    return p.length >= accountPasswordRules.min && p.length <= accountPasswordRules.max &&
+      /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p) &&
+      (!accountPasswordRules.requireSpecial || /[^A-Za-z0-9\s]/.test(p));
+  }
+
   function validateDrawer() {
     var e = {};
     var m = drawerState.mode;
@@ -8642,7 +8820,8 @@
     if (m === 'create' || m === 'reset' || m === 'selfpwd') {
       var p1 = val('fPwd'), p2 = val('fPwd2');
       if (!p1) e.fPwd = 'errRequired';
-      else if (!passwordOk(p1)) e.fPwd = 'errPwdPolicy';
+      else if (m === 'selfpwd' && p1 === val('fOldPwd')) e.fPwd = 'errAccountPwdSame';
+      else if (!accountPasswordOk(p1)) e.fPwd = 'errAccountPwdPolicy';
       if (!p2) e.fPwd2 = 'errRequired';
       else if (p2 !== p1) e.fPwd2 = 'errPwdMismatch';
     }
@@ -9087,7 +9266,7 @@
       return;
     }
     if (m === 'selfpwd') {
-      // 实际实现：校验原密码 → 更新凭据 → 该账户其他在线会话失效（FR-ACC-006）
+      // 实际实现：验证原密码与最短修改间隔，再按 M15 校验并保存新密码（FR-AUTH-006）。
       closeDrawer(); toast(t('toastSelfPwd'), 'ok');
       return;
     }
@@ -9216,6 +9395,38 @@
   var AGR_SECONDS = 5;
   var agrTimer = null;
   var agrLeft = 0;
+  var displayedAgreement = null;
+  var agreementConfirmations = new Set();
+
+  function agreementVersion() {
+    try {
+      var version = localStorage.getItem('oms.prototype.agreementVersion');
+      return version === null ? '1' : version.trim();
+    } catch (e) {
+      return '1';
+    }
+  }
+
+  function agreementKey(account, version) {
+    return 'oms.prototype.agreementAccepted.' + account + '.' + version;
+  }
+
+  function refreshAgreementGate() {
+    try {
+      if (sessionStorage.getItem('oms.prototype.agreementSession') !== '1') return;
+    } catch (e) {
+      return;
+    }
+    var version = agreementVersion();
+    var key = agreementKey(state.role, version);
+    var accepted = agreementConfirmations.has(key);
+    try { accepted = accepted || localStorage.getItem(key) !== null; } catch (e) {}
+    if (!version || accepted) {
+      if (!$('agrMask').hidden) closeAgreement();
+      return;
+    }
+    if (!displayedAgreement || displayedAgreement.key !== key) openAgreement();
+  }
 
   function renderAgreementBody() {
     $('agrBody').innerHTML = t('agrText').map(function (sec) {
@@ -9237,7 +9448,11 @@
   }
 
   function openAgreement() {
+    var version = agreementVersion();
+    if (!version) return;
+    displayedAgreement = { key: agreementKey(state.role, version) };
     $('agrMask').hidden = false;
+    layout.inert = true;
     $('agrBody').scrollTop = 0;
     $('agrConfirm').disabled = true;
     agrLeft = AGR_SECONDS;
@@ -9256,27 +9471,37 @@
 
   function closeAgreement() {
     if (agrTimer) { window.clearInterval(agrTimer); agrTimer = null; }
+    displayedAgreement = null;
     $('agrMask').hidden = true;
+    layout.inert = false;
   }
 
-  function clearPendingAgreement() {
-    try { sessionStorage.removeItem('oms.pendingAgreement'); } catch (e) {}
+  function clearAgreementSession() {
+    try { sessionStorage.removeItem('oms.prototype.agreementSession'); } catch (e) {}
   }
 
   $('agrConfirm').addEventListener('click', function () {
-    if (this.disabled) return;
+    if (this.disabled || !displayedAgreement) return;
+    var version = agreementVersion();
+    var key = agreementKey(state.role, version);
+    if (displayedAgreement.key !== key) {
+      closeAgreement();
+      if (version) openAgreement();
+      return;
+    }
+    // 正式服务保存当前认证账号和生效版本的确认结果。
+    agreementConfirmations.add(key);
+    try {
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, new Date().toISOString());
+    } catch (e) {}
     closeAgreement();
-    // 实际实现：此处将「账户 + 协议版本 + 确认时间」提交后端留痕（FR-OPLOG-001）
-    try { sessionStorage.setItem('oms.agreementConfirmed', '1'); } catch (e) {}
-    clearPendingAgreement();
     toast(t('toastAgrOk'), 'ok');
   });
 
   $('agrCancel').addEventListener('click', function () {
     // 取消即强制登出：终止本地会话并返回登录页（FR-AUTH-008 / FR-AUTH-007）
     closeAgreement();
-    clearPendingAgreement();
-    try { sessionStorage.removeItem('oms.agreementConfirmed'); } catch (e) {}
+    clearAgreementSession();
     window.location.href = 'login.html';
   });
 
@@ -9435,6 +9660,7 @@
     renderSidebar();
     renderTopbar();
     renderContent();
+    refreshAgreementGate();
     if (!drawer.hidden) renderDrawer();                 // 抽屉开着时随语言即时切换
     if (!$('infoMask').hidden) openInfoModal();          // 基本信息弹窗同步刷新
     if (!$('agrMask').hidden) paintAgreementText();      // 协议弹窗同步刷新
@@ -9961,9 +10187,10 @@
     closeModal();
     if (action) action();
   });
-  // 退出登录：按 FR-AUTH-007 终止本地会话，返回登录页
+  // 演示本地登出后的浏览器清理和返回登录页（FR-AUTH-007）。
   $('logoutBtn').addEventListener('click', function () {
-    location.href = 'login.html';
+    clearAgreementSession();
+    window.location.replace('login.html');
   });
 
   // 窄屏抽屉
@@ -10030,11 +10257,6 @@
 
   /* ===================== 初始化 ===================== */
   applyRoute(location.hash || '#/home');
-
-  /* 首次登录（改密后重新登录）进入系统时，若用户协议尚未确认则在首页弹出（FR-AUTH-008） */
-  try {
-    if (sessionStorage.getItem('oms.pendingAgreement') === '1') openAgreement();
-  } catch (e) { /* 忽略隐私模式限制 */ }
 })();
 </script>
 </body>

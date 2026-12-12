@@ -388,6 +388,11 @@
   .submit-btn:active:not(:disabled){ transform:translateY(1px); }
   .submit-btn:focus-visible{ outline:2px solid var(--brand-700); outline-offset:2px; }
   .submit-btn:disabled{ cursor:default; filter:saturate(.6) brightness(1.02); box-shadow:none; }
+  .pwd-return{
+    display:block; margin:12px auto 0; padding:4px 8px; border:0;
+    background:transparent; color:var(--brand-700); font:inherit; cursor:pointer;
+  }
+  .pwd-return:hover{ text-decoration:underline; }
   .spinner{
     display:inline-block;
     width:14px; height:14px;
@@ -660,7 +665,7 @@
         <!-- 首次登录第二步：强制修改密码（FR-AUTH-006），完成后才进入协议确认 -->
         <form id="pwdForm" novalidate hidden>
           <div class="step-badge" data-i18n="pwdStepBadge">首次登录</div>
-          <p class="step-note" data-i18n="pwdStepNote">初始密码已失效。请设置新密码，设置完成后还需确认用户协议，完成后即可使用系统。</p>
+          <p class="step-note" data-i18n="pwdStepNote">请在 5 分钟内设置新密码。保存后请用新密码重新登录。</p>
 
           <div class="field">
             <label class="label" for="newPwd" data-i18n="newPwdLabel">新密码</label>
@@ -673,7 +678,7 @@
               <input class="input" id="newPwd" type="password" autocomplete="new-password"
                      data-i18n-ph="newPwdPh" placeholder="请输入新密码" />
             </div>
-            <p class="f-hint-lite" data-i18n="pwdPolicyHint">密码需至少 8 位，且包含大小写字母、数字、特殊字符中的至少三类</p>
+            <p class="f-hint-lite" data-i18n="pwdPolicyHint">密码需为 8–32 位，包含大写字母、小写字母、数字和特殊字符</p>
             <p class="field-error" id="newPwdError"></p>
           </div>
 
@@ -696,6 +701,7 @@
           <button type="submit" class="submit-btn" id="pwdSubmitBtn">
             <span id="pwdSubmitLabel" data-i18n="pwdSubmit">确 定</span>
           </button>
+          <button type="button" class="pwd-return" id="pwdReturnBtn" data-i18n="pwdReturn">返回登录</button>
         </form>
       </div>
     </div>
@@ -752,13 +758,14 @@
       errPassword: '请输入密码',
       errCaptcha: '请输入验证码',
       errCredential: '用户名或密码错误，请重试',
-      errTryLater: '暂时无法登录，请稍后重试',
       errCaptchaWrong: '验证码错误，请重新输入',
+      errCaptchaExpired: '验证码已过期，请输入新验证码',
+      errCaptchaRefreshLimit: '刷新过于频繁，请稍后重试',
       footer: '© 2026 ModelEngine · 保留所有权利',
       protoToggle: '原型说明',
       protoTitle: '原型说明（仅演示用）',
       protoDemo: '演示账户：',
-      protoTip1: '连续 {captcha} 次失败后显示验证码。演示账号连续 {lock} 次失败会锁定 {seconds} 秒，到期后可重新登录。',
+      protoTip1: '同一来源 IP 登录失败一次后需要验证码。演示账号在 {window} 分钟内密码输错 {lock} 次后锁定 {minutes} 分钟。',
       protoForce: '强制显示验证码',
       protoReset: '重置登录失败次数',
       protoFirstLogin: '本次为首次登录（先改密，再用新密码重新登录）',
@@ -767,17 +774,20 @@
       /* ---- 首次登录：强制修改密码（FR-AUTH-006） ---- */
       pwdStepBadge: '首次登录',
       pwdStepSub: '首次登录，请先设置新密码',
-      pwdStepNote: '初始密码已失效。请设置新密码，设置完成后还需确认用户协议，完成后即可使用系统。',
+      pwdStepNote: '请在 5 分钟内设置新密码。保存后请用新密码重新登录。',
       newPwdLabel: '新密码',
       newPwd2Label: '确认密码',
       newPwdPh: '请输入新密码',
       newPwd2Ph: '请再次输入新密码',
-      pwdPolicyHint: '密码需至少 8 位，且包含大小写字母、数字、特殊字符中的至少三类',
+      pwdPolicyHint: '密码需为 8–32 位，包含大写字母、小写字母、数字和特殊字符',
       pwdSubmit: '确 定',
+      pwdReturn: '返回登录',
+      pwdStepExpired: '改密会话已过期，请重新登录后继续修改密码',
       pwdChanged: '密码修改成功，请使用新密码重新登录',
       errNewPwdRequired: '请输入新密码',
       errNewPwd2Required: '请再次输入新密码',
-      errPwdPolicy: '密码不满足复杂度要求：至少 8 位，且包含大小写字母、数字、特殊字符中的至少三类',
+      errPwdPolicy: '密码不满足复杂度要求，需为 8–32 位并包含大写字母、小写字母、数字和特殊字符',
+      errPwdSame: '新密码不能与当前密码相同',
       errPwdMismatch: '两次输入的密码不一致',
       reloginRequired: '密码已更新，请使用新密码重新登录',
 
@@ -803,13 +813,14 @@
       errPassword: 'Please enter your password',
       errCaptcha: 'Please enter the verification code',
       errCredential: 'Incorrect username or password. Please try again.',
-      errTryLater: 'Sign-in is temporarily unavailable. Please try again later.',
       errCaptchaWrong: 'Incorrect verification code. Please try again.',
+      errCaptchaExpired: 'The verification code expired. Enter the new code.',
+      errCaptchaRefreshLimit: 'Too many refreshes. Try again shortly.',
       footer: '© 2026 ModelEngine · All rights reserved',
       protoToggle: 'Prototype notes',
       protoTitle: 'Prototype notes (demo only)',
       protoDemo: 'Demo account: ',
-      protoTip1: 'A CAPTCHA appears after {captcha} failed attempts. The demo account locks for {seconds} seconds after {lock} consecutive failures.',
+      protoTip1: 'One failed sign-in from an IP requires a verification code. The demo account locks for {minutes} minutes after {lock} incorrect passwords in {window} minutes.',
       protoForce: 'Always show the CAPTCHA',
       protoReset: 'Reset failed sign-in count',
       protoFirstLogin: 'Simulate first sign-in (change password, then sign in again)',
@@ -818,33 +829,36 @@
       /* ---- First sign-in: forced password change (FR-AUTH-006) ---- */
       pwdStepBadge: 'First sign-in',
       pwdStepSub: 'First sign-in — please set a new password',
-      pwdStepNote: 'Your initial password is no longer valid. Set a new password, then accept the user agreement to continue.',
+      pwdStepNote: 'Set a new password within five minutes. Sign in again with the new password after saving.',
       newPwdLabel: 'New password',
       newPwd2Label: 'Confirm password',
       newPwdPh: 'Enter the new password',
       newPwd2Ph: 'Enter the new password again',
-      pwdPolicyHint: 'At least 8 characters, with 3 of: upper case, lower case, digit, symbol',
+      pwdPolicyHint: '8–32 characters including uppercase, lowercase, a digit and a special character',
       pwdSubmit: 'Confirm',
+      pwdReturn: 'Back to sign in',
+      pwdStepExpired: 'The password change session expired. Sign in again to continue.',
       pwdChanged: 'Password changed. Please sign in again with the new password.',
       errNewPwdRequired: 'Please enter the new password',
       errNewPwd2Required: 'Please enter the new password again',
-      errPwdPolicy: 'Password too weak: 8+ characters with at least 3 of upper case, lower case, digit, symbol',
+      errPwdPolicy: 'Use 8–32 characters including uppercase, lowercase, a digit and a special character.',
+      errPwdSame: 'The new password must differ from the current password.',
       errPwdMismatch: 'The two passwords do not match',
       reloginRequired: 'Password updated — please sign in with the new password.',
 
     }
   };
 
-  /* ===================== 原型参数 =====================
-     生产实现时以下两项均由后端与策略下发：
-     - DEFAULT_LANG：系统默认语言（M11 FR-COM-001）
-     - CAPTCHA_THRESHOLD：连续登录失败阈值（M15 安全策略，FR-SEC-003 / FR-AUTH-005）
-     演示账户仅用于原型演示，实际由 M01/M02 后端校验。
-  ==================================================== */
+  /* 原型参数。实际验证码、来源 IP 和密码策略均以服务端为准。 */
   var DEFAULT_LANG = 'zh-CN';
-  var CAPTCHA_THRESHOLD = 2;
-  var DEMO_LOCK_THRESHOLD = 3;
-  var DEMO_LOCK_SECONDS = 15;
+  var CAPTCHA_VALID_MS = 2 * 60 * 1000;
+  var CAPTCHA_REFRESH_WINDOW_MS = 60 * 1000;
+  var CAPTCHA_REFRESH_PER_PAGE = 5;
+  var CAPTCHA_REFRESH_PER_IP = 30;
+  var REQUIRED_PASSWORD_CHANGE_MS = 5 * 60 * 1000;
+  var DEMO_LOCK_THRESHOLD = 5;
+  var DEMO_FAILURE_WINDOW_MINUTES = 5;
+  var DEMO_LOCK_MINUTES = 5;
   var DEMO_ACCOUNT = { username: 'admin', password: 'Admin@123' };
   /* 原型内模拟口令变更：首次登录改密后，必须用新口令才能再次登录（FR-AUTH-006） */
   var demoPassword = DEMO_ACCOUNT.password;
@@ -868,10 +882,14 @@
 
   /* ===================== 运行时状态 ===================== */
   var lang = DEFAULT_LANG;
-  var failCount = 0;          // 连续登录失败次数
-  var demoAccountFailures = 0;
+  var demoSourceIp = '192.0.2.10';
+  var captchaFailuresByIp = new Map();
+  var captchaRefreshesByIp = new Map();
+  var pageCaptchaRefreshes = [];
+  var demoAccountFailures = [];
   var demoLockedUntil = 0;
   var captchaCode = '';       // 当前验证码答案（实际由后端校验）
+  var captchaExpiresAt = 0;
   var fieldErrors = {};       // { username: 'errUsername', ... } 存 key，切语言时重渲染
   var message = null;         // { key:'errCredential', type:'error' }
   var submitting = false;
@@ -897,7 +915,7 @@
       el.textContent = t(el.getAttribute('data-i18n'));
     });
     $('protoLockHint').textContent = tf('protoTip1', {
-      captcha: CAPTCHA_THRESHOLD, lock: DEMO_LOCK_THRESHOLD, seconds: DEMO_LOCK_SECONDS
+      window: DEMO_FAILURE_WINDOW_MINUTES, lock: DEMO_LOCK_THRESHOLD, minutes: DEMO_LOCK_MINUTES
     });
     document.querySelectorAll('[data-i18n-ph]').forEach(function (el) {
       el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
@@ -992,6 +1010,7 @@
     var code = '';
     for (var i = 0; i < 4; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
     captchaCode = code;
+    captchaExpiresAt = Date.now() + CAPTCHA_VALID_MS;
 
     var w = 108, h = 44, parts = [];
     parts.push('<rect width="' + w + '" height="' + h + '" rx="10" fill="#F1F5FB"/>');
@@ -1032,17 +1051,39 @@
       captchaRefresh.classList.add('is-spinning');
     }
   }
-  captchaImg.addEventListener('click', function () { refreshCaptcha(false); });
-  captchaRefresh.addEventListener('click', function () { refreshCaptcha(true); });
+  function keepRecentAttempts(attempts, windowMs, now) {
+    return attempts.filter(function (at) { return now - at < windowMs; });
+  }
+
+  function manuallyRefreshCaptcha() {
+    if (submitting) return;
+    var now = Date.now();
+    var ipRefreshes = keepRecentAttempts(captchaRefreshesByIp.get(demoSourceIp) || [], CAPTCHA_REFRESH_WINDOW_MS, now);
+    pageCaptchaRefreshes = keepRecentAttempts(pageCaptchaRefreshes, CAPTCHA_REFRESH_WINDOW_MS, now);
+    if (pageCaptchaRefreshes.length >= CAPTCHA_REFRESH_PER_PAGE || ipRefreshes.length >= CAPTCHA_REFRESH_PER_IP) {
+      message = { key: 'errCaptchaRefreshLimit', type: 'error' };
+      renderErrors();
+      return;
+    }
+    pageCaptchaRefreshes.push(now);
+    ipRefreshes.push(now);
+    captchaRefreshesByIp.set(demoSourceIp, ipRefreshes);
+    if (message && message.key === 'errCaptchaRefreshLimit') message = null;
+    refreshCaptcha(true);
+    renderErrors();
+  }
+  captchaImg.addEventListener('click', manuallyRefreshCaptcha);
+  captchaRefresh.addEventListener('click', manuallyRefreshCaptcha);
 
   /* ===================== 验证码字段显隐 ===================== */
   function syncCaptchaVisibility() {
-    var show = failCount >= CAPTCHA_THRESHOLD || $('protoForceCaptcha').checked;
+    var show = (captchaFailuresByIp.get(demoSourceIp) || 0) >= 1 || $('protoForceCaptcha').checked;
     if (show && captchaField.hidden) {
       captchaField.hidden = false;
       refreshCaptcha(false);
     } else if (!show && !captchaField.hidden) {
       captchaField.hidden = true;
+      captchaCode = '';
       captchaInput.value = '';
       clearError('captcha');
     }
@@ -1079,36 +1120,32 @@
     if (!demoLockedUntil) return false;
     if (Date.now() < demoLockedUntil) return true;
     demoLockedUntil = 0;
-    demoAccountFailures = 0;
+    demoAccountFailures = [];
     return false;
   }
 
-  function recordLoginFailure(username, errorKey) {
-    failCount++;
-    if (username === DEMO_ACCOUNT.username) {
-      demoAccountFailures++;
-      if (demoAccountFailures >= DEMO_LOCK_THRESHOLD) {
-        demoLockedUntil = Date.now() + DEMO_LOCK_SECONDS * 1000;
-        errorKey = 'errTryLater';
-      }
+  function incrementCaptchaFailures(ip) {
+    captchaFailuresByIp.set(ip, (captchaFailuresByIp.get(ip) || 0) + 1);
+  }
+
+  function recordPasswordFailure() {
+    var now = Date.now();
+    demoAccountFailures = keepRecentAttempts(demoAccountFailures, DEMO_FAILURE_WINDOW_MINUTES * 60 * 1000, now);
+    demoAccountFailures.push(now);
+    if (demoAccountFailures.length >= DEMO_LOCK_THRESHOLD) {
+      demoLockedUntil = now + DEMO_LOCK_MINUTES * 60 * 1000;
     }
-    message = { key: errorKey, type: 'error' };
   }
 
   form.addEventListener('submit', function (event) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || pwdStepOn) return;
 
     message = null;
     fieldErrors = {};
     var username = usernameInput.value.trim();
     var password = passwordInput.value;
-
-    if (username === DEMO_ACCOUNT.username && demoAccountIsLocked()) {
-      message = { key: 'errTryLater', type: 'error' };
-      renderErrors();
-      return;
-    }
+    var ip = demoSourceIp;
 
     // 1) 必填校验
     if (!username) fieldErrors.username = 'errUsername';
@@ -1122,24 +1159,31 @@
     }
 
     // 2) 验证码校验（先验证码、后密码，符合 FR-AUTH-005 主流程）
-    if (captchaVisible && captchaInput.value.trim().toUpperCase() !== captchaCode) {
-      recordLoginFailure(username, 'errCaptchaWrong');
-      refreshCaptcha(true);
-      syncCaptchaVisibility();
-      renderErrors();
-      focusFirstError();
-      return;
+    if (captchaVisible) {
+      var captchaExpired = !captchaCode || Date.now() >= captchaExpiresAt;
+      var captchaWrong = captchaInput.value.trim().toUpperCase() !== captchaCode;
+      captchaCode = '';
+      if (captchaExpired || captchaWrong) {
+        if (!captchaExpired) incrementCaptchaFailures(ip);
+        message = { key: captchaExpired ? 'errCaptchaExpired' : 'errCaptchaWrong', type: 'error' };
+        refreshCaptcha(true);
+        renderErrors();
+        captchaInput.focus();
+        return;
+      }
     }
 
     // 3) 账户与密码认证（实际由后端按 M01 账户状态、M15 密码策略判定）
     setSubmitting(true);
     window.setTimeout(function () {
-      var ok = username === DEMO_ACCOUNT.username && password === demoPassword;
+      var canCheckPassword = username === DEMO_ACCOUNT.username && !demoAccountIsLocked();
+      var ok = canCheckPassword && password === demoPassword;
 
       if (ok) {
+        var authenticatedAt = Date.now();
         // 登录成功：解除验证码强制要求并重置失败计数
-        failCount = 0;
-        demoAccountFailures = 0;
+        captchaFailuresByIp.delete(ip);
+        demoAccountFailures = [];
         $('protoForceCaptcha').checked = false;
         captchaField.hidden = true;
         message = { key: 'success', type: 'success' };
@@ -1148,18 +1192,20 @@
           setSubmitting(false);
           renderErrors();
           if ($('protoFirstLogin').checked && !pwdChangedDone) {
-            showPwdStep();       // 首次登录第一步：强制修改密码（FR-AUTH-006）
+            showPwdStep(authenticatedAt);
           } else {
             enterSystem();       // 已完成改密并以新口令登录 → 进入系统（协议在主界面确认）
           }
         }, 900);
       } else {
         // 统一话术，不暴露账户是否存在 / 是否被禁用
-        recordLoginFailure(username, 'errCredential');
+        incrementCaptchaFailures(ip);
+        if (canCheckPassword) recordPasswordFailure();
+        message = { key: 'errCredential', type: 'error' };
         setSubmitting(false);
+        var alreadyVisible = !captchaField.hidden;
         syncCaptchaVisibility();
-        // 验证码已生效时，任何一次失败都换一张，避免旧验证码被复用
-        if (!captchaField.hidden) refreshCaptcha(true);
+        if (alreadyVisible) refreshCaptcha(true);
         renderErrors();
       }
     }, 480);
@@ -1177,18 +1223,15 @@
 
   /* ===================== 首次登录第二步：强制修改密码（FR-AUTH-006） ===================== */
   var pwdStepOn = false;        // 是否处于「请设置新密码」步骤
+  var pwdStepExpiresAt = 0;
+  var pwdExpiryTimer;
   var pwdSubmitting = false;
   var pwdErrors = {};
   var pwdMsg = null;
 
   function passwordOk(p) {
-    if (p.length < 8) return false;
-    var n = 0;
-    if (/[A-Z]/.test(p)) n++;
-    if (/[a-z]/.test(p)) n++;
-    if (/[0-9]/.test(p)) n++;
-    if (/[^A-Za-z0-9]/.test(p)) n++;
-    return n >= 3;
+    return p.length >= 8 && p.length <= 32 &&
+      /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p) && /[^A-Za-z0-9\s]/.test(p);
   }
 
   var PWD_FIELDS = { newPwd: 'newPwdError', newPwd2: 'newPwd2Error' };
@@ -1220,16 +1263,18 @@
   /* 进入系统：若用户协议尚未确认，交由主界面在首页弹出协议窗口（FR-AUTH-008） */
   function enterSystem() {
     try {
-      if (sessionStorage.getItem('oms.agreementConfirmed') !== '1') {
-        sessionStorage.setItem('oms.pendingAgreement', '1');
-      }
+      sessionStorage.setItem('oms.prototype.agreementSession', '1');
     } catch (e) { /* 忽略隐私模式限制 */ }
     window.location.href = 'app-shell.html';
   }
 
-  /* 改密成功后回到登录表单：清空密码并要求用新密码重新登录 */
-  function backToLoginWithNewPwd() {
+  function returnToLogin(messageKey) {
+    window.clearTimeout(pwdExpiryTimer);
     pwdStepOn = false;
+    pwdStepExpiresAt = 0;
+    pwdSubmitting = false;
+    $('pwdSubmitBtn').disabled = false;
+    $('pwdReturnBtn').disabled = false;
     form.hidden = false;
     $('pwdForm').hidden = true;
     $('welcomeSub').textContent = t('welcomeSub');
@@ -1239,16 +1284,21 @@
     passwordInput.type = 'password';
     pwdToggle.querySelector('.eye-open').hidden = false;
     pwdToggle.querySelector('.eye-off').hidden = true;
-    failCount = 0;
     captchaField.hidden = true;
     captchaInput.value = '';
     fieldErrors = {};
-    message = { key: 'reloginRequired', type: 'info' };
+    message = messageKey ? { key: messageKey, type: 'info' } : null;
     renderErrors();
     passwordInput.focus();
   }
 
-  function showPwdStep() {
+  function showPwdStep(authenticatedAt) {
+    pwdStepExpiresAt = authenticatedAt + REQUIRED_PASSWORD_CHANGE_MS;
+    var remaining = pwdStepExpiresAt - Date.now();
+    if (remaining <= 0) {
+      returnToLogin('pwdStepExpired');
+      return;
+    }
     pwdStepOn = true;
     form.hidden = true;
     $('pwdForm').hidden = false;
@@ -1256,7 +1306,10 @@
     pwdErrors = {}; pwdMsg = null;
     renderPwdErrors();
     $('newPwd').focus();
+    pwdExpiryTimer = window.setTimeout(function () { returnToLogin('pwdStepExpired'); }, remaining);
   }
+
+  $('pwdReturnBtn').addEventListener('click', function () { returnToLogin(); });
 
   ['newPwd', 'newPwd2'].forEach(function (id) {
     $(id).addEventListener('input', function () {
@@ -1268,10 +1321,15 @@
   $('pwdForm').addEventListener('submit', function (event) {
     event.preventDefault();
     if (pwdSubmitting || !pwdStepOn || pwdChangedDone) return;
+    if (Date.now() >= pwdStepExpiresAt) {
+      returnToLogin('pwdStepExpired');
+      return;
+    }
     pwdMsg = null;
     pwdErrors = {};
     var p1 = $('newPwd').value, p2 = $('newPwd2').value;
     if (!p1) pwdErrors.newPwd = 'errNewPwdRequired';
+    else if (p1 === demoPassword) pwdErrors.newPwd = 'errPwdSame';
     else if (!passwordOk(p1)) pwdErrors.newPwd = 'errPwdPolicy';
     if (!p2) pwdErrors.newPwd2 = 'errNewPwd2Required';
     else if (p2 !== p1) pwdErrors.newPwd2 = 'errPwdMismatch';
@@ -1285,15 +1343,21 @@
     pwdSubmitting = true;
     var btn = $('pwdSubmitBtn');
     btn.disabled = true;
+    $('pwdReturnBtn').disabled = true;
     window.setTimeout(function () {
+      if (!pwdStepOn || !pwdSubmitting) return;
+      if (Date.now() >= pwdStepExpiresAt) {
+        returnToLogin('pwdStepExpired');
+        return;
+      }
+      window.clearTimeout(pwdExpiryTimer);
       pwdSubmitting = false;
-      btn.disabled = false;
       demoPassword = p1;                       // 初始凭据立即失效，新口令生效
       pwdChangedDone = true;
       pwdMsg = { key: 'pwdChanged', type: 'success' };
       renderPwdErrors();
       // FR-AUTH-006 主流程第 7 步：提示修改成功并要求用户使用新密码重新登录
-      window.setTimeout(backToLoginWithNewPwd, 1500);
+      window.setTimeout(function () { returnToLogin('reloginRequired'); }, 1500);
     }, 600);
   });
 
@@ -1303,13 +1367,14 @@
     protoToggle.setAttribute('aria-expanded', String(!protoPanel.hidden));
   });
   $('protoForceCaptcha').addEventListener('change', function () {
-    if (!this.checked) { failCount = 0; message = null; }
     syncCaptchaVisibility();
     renderErrors();
   });
   $('protoReset').addEventListener('click', function () {
-    failCount = 0;
-    demoAccountFailures = 0;
+    captchaFailuresByIp.clear();
+    captchaRefreshesByIp.clear();
+    pageCaptchaRefreshes = [];
+    demoAccountFailures = [];
     demoLockedUntil = 0;
     $('protoForceCaptcha').checked = false;
     captchaInput.value = '';

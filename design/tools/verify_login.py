@@ -178,10 +178,8 @@ def main():
         set_login(s, "admin", "wrong-pass"); time.sleep(1.0)
         check("统一失败话术（不暴露账户是否存在）",
               s.js("return document.getElementById('formMessage').innerText.trim()") == "用户名或密码错误，请重试")
-        check("失败 1 次后验证码仍隐藏", s.js("return document.getElementById('captchaField').hidden"))
+        check("失败 1 次后验证码出现", not s.js("return document.getElementById('captchaField').hidden"))
         s.shot("04-auth-failed.png")
-        set_login(s, "admin", "wrong-pass"); time.sleep(1.2)
-        check("失败 2 次（达阈值）后验证码出现", not s.js("return document.getElementById('captchaField').hidden"))
         pw, cap, btn = s.box("#password"), s.box("#captchaField"), s.box(".submit-btn")
         check("验证码在密码框下方", cap[1] >= pw[3] - 1, f"captcha.top={cap[1]:.0f} >= pwd.bottom={pw[3]:.0f}")
         check("验证码在登录按钮上方", cap[3] <= btn[1], f"captcha.bottom={cap[3]:.0f} <= btn.top={btn[1]:.0f}")
@@ -193,25 +191,31 @@ def main():
               f"bottom={s.box('.login-card')[3]:.0f}/{H}")
         s.js("var c=document.getElementById('captcha');c.value='ZZZZ';"
              "c.dispatchEvent(new Event('input',{bubbles:true}));" + SUBMIT); time.sleep(0.5)
-        check("第三次认证失败触发演示账号临时锁定",
-              s.js("return document.getElementById('formMessage').innerText.trim()") == "暂时无法登录，请稍后重试")
+        check("验证码输错时只提示验证码问题",
+              s.js("return document.getElementById('formMessage').innerText.trim()") == "验证码错误，请重新输入")
         check("验证码错误后自动换图",
               s.js("return document.getElementById('captchaImg').innerHTML.length > 200"))
-        set_login(s, "admin", "Admin@123"); time.sleep(0.6)
-        check("锁定期间正确密码也不能登录",
-              s.js("return document.getElementById('formMessage').innerText.trim()") == "暂时无法登录，请稍后重试")
-        s.js("var now=Date.now(); Date.now=function(){return now+16000;};" + SUBMIT)
-        check("临时锁定到期后恢复认证，仍须填写验证码",
-              s.js("return document.getElementById('captchaError').innerText.trim()") == "请输入验证码")
+        fill_captcha = """document.getElementById('captcha').value =
+                           Array.from(document.querySelectorAll('#captchaImg text'))
+                             .map(function(el){return el.textContent;}).join('');"""
+        for _ in range(4):
+            s.js(fill_captcha)
+            set_login(s, "admin", "wrong-pass"); time.sleep(0.7)
+        s.js(fill_captcha)
+        set_login(s, "admin", "Admin@123"); time.sleep(0.7)
+        check("锁定期间正确密码也被拒绝，显示统一登录失败提示",
+              s.js("return document.getElementById('formMessage').innerText.trim()") == "用户名或密码错误，请重试")
         s.js("var c=document.getElementById('captcha');c.value='AB12';"
              "c.dispatchEvent(new Event('input',{bubbles:true}));"); time.sleep(0.3)
         s.shot("05-captcha.png")
 
         print("\n[6] 成功态")
-        s.js("document.getElementById('protoReset').click();"); time.sleep(0.5)
-        check("重置后验证码隐藏", s.js("return document.getElementById('captchaField').hidden"))
+        s.js("var now=Date.now(); Date.now=function(){return now+300000;};"
+             "document.getElementById('captchaRefresh').click();" + fill_captcha)
         set_login(s, "admin", "Admin@123"); time.sleep(1.0)
-        check("成功提示", s.js("return document.getElementById('formMessage').innerText.trim()") == "登录成功，正在进入系统…")
+        check("临时锁定到期后，验证码和密码通过即可恢复登录",
+              s.js("return document.getElementById('formMessage').innerText.trim()") == "登录成功，正在进入系统…")
+        check("登录成功后验证码隐藏", s.js("return document.getElementById('captchaField').hidden"))
         check("成功态样式", s.js("return document.getElementById('formMessage').classList.contains('is-success')"))
         check("按钮进入 loading", s.js("return document.getElementById('submitBtn').disabled"))
         s.shot("06-success.png")
@@ -230,10 +234,22 @@ def main():
                             .map(function(e){return e.innerText.trim();});""")
         check("提示输入「新密码」「确认密码」", plabels == ["新密码", "确认密码"], str(plabels))
         check("给出密码策略提示",
-              "至少三类" in s.js("return document.querySelector('#pwdForm .f-hint-lite').innerText"))
+              "大写字母、小写字母、数字和特殊字符"
+              in s.js("return document.querySelector('#pwdForm .f-hint-lite').innerText"))
         check("登录页不再包含协议弹窗（已移至主界面）",
               s.js("return document.getElementById('agrMask') === null"))
         s.shot("07-first-login-password.png")
+
+        s.js("""const expiredAt = Date.now() + 300000;
+                Date.now = function () { return expiredAt; };
+                document.getElementById('pwdForm').dispatchEvent(
+                  new Event('submit', {cancelable: true}));""")
+        check("强制改密会话到期后返回登录",
+              "改密会话已过期" in s.js("return document.getElementById('formMessage').innerText")
+              and s.js("return document.getElementById('pwdForm').hidden"))
+        set_login(s, "admin", "Admin@123"); time.sleep(1.7)
+        check("改密完成前，初始密码可重新进入受限改密",
+              not s.js("return document.getElementById('pwdForm').hidden"))
 
         s.click("#pwdSubmitBtn")
         errs = s.js("""return Array.from(document.querySelectorAll('#pwdForm .field-error.is-visible'))
@@ -247,14 +263,20 @@ def main():
                         .map(function(e){return e.innerText.trim();});""")
         check("弱密码被密码策略拦截", any("复杂度" in e for e in errs), str(errs))
 
-        s.js("document.getElementById('newPwd').value='Admin@2026';"
-             "document.getElementById('newPwd2').value='Admin@2027';")
+        s.js("document.getElementById('newPwd').value='Admin@123';"
+             "document.getElementById('newPwd2').value='Admin@123';")
+        s.click("#pwdSubmitBtn")
+        check("新密码不能与当前初始密码相同",
+              "不能与当前密码相同" in s.js("return document.getElementById('newPwdError').innerText"))
+
+        s.js("document.getElementById('newPwd').value='Kite!2026';"
+             "document.getElementById('newPwd2').value='Kite!2027';")
         s.click("#pwdSubmitBtn")
         errs = s.js("""return Array.from(document.querySelectorAll('#pwdForm .field-error.is-visible'))
                         .map(function(e){return e.innerText.trim();});""")
         check("两次密码不一致被拦截", "两次输入的密码不一致" in errs, str(errs))
 
-        s.js("document.getElementById('newPwd2').value='Admin@2026';")
+        s.js("document.getElementById('newPwd2').value='Kite!2026';")
         s.click("#pwdSubmitBtn"); time.sleep(1.1)      # 改密成功提示出现（尚未跳回表单）
         check("改密成功提示要求用新密码重新登录",
               "请使用新密码重新登录" in s.js("return document.getElementById('pwdMessage').innerText"),
@@ -278,13 +300,13 @@ def main():
               s.js("return document.getElementById('formMessage').innerText.trim()"))
 
         # 用新密码登录 → 进入主界面
-        set_login(s, "admin", "Admin@2026"); time.sleep(2.4)
+        s.js(fill_captcha)
+        set_login(s, "admin", "Kite!2026"); time.sleep(2.4)
         check("用新密码登录成功",
               "app-shell.html" in s.js("return location.href"),
               s.js("return location.href.split('/').pop()"))
-        check("进入主界面时置「待确认用户协议」标记（FR-AUTH-008 在主界面触发）",
-              s.js("return sessionStorage.getItem('oms.pendingAgreement')") == "1",
-              str(s.js("return sessionStorage.getItem('oms.pendingAgreement')")))
+        check("进入主界面时传递演示会话标记，由主界面判断协议版本",
+              s.js("return sessionStorage.getItem('oms.prototype.agreementSession')") == "1")
 
         s.close()
 
