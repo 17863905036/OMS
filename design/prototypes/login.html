@@ -858,8 +858,10 @@
   var REQUIRED_PASSWORD_CHANGE_MS = 5 * 60 * 1000;
   var DEMO_LOCK_THRESHOLD = 5;
   var DEMO_FAILURE_WINDOW_MINUTES = 5;
+  var DEMO_FAILURE_RETENTION_MINUTES = 30;
   var DEMO_LOCK_MINUTES = 5;
   var DEMO_ACCOUNT = { username: 'admin', password: 'Admin@123' };
+  var DEMO_PASSWORD_HISTORY_COUNT = 5;
   /* 原型内模拟口令变更：首次登录改密后，必须用新口令才能再次登录（FR-AUTH-006） */
   var demoPassword = DEMO_ACCOUNT.password;
   var pwdChangedDone = false;
@@ -1130,9 +1132,10 @@
 
   function recordPasswordFailure() {
     var now = Date.now();
-    demoAccountFailures = keepRecentAttempts(demoAccountFailures, DEMO_FAILURE_WINDOW_MINUTES * 60 * 1000, now);
+    demoAccountFailures = keepRecentAttempts(demoAccountFailures, DEMO_FAILURE_RETENTION_MINUTES * 60 * 1000, now);
     demoAccountFailures.push(now);
-    if (demoAccountFailures.length >= DEMO_LOCK_THRESHOLD) {
+    var failuresInWindow = keepRecentAttempts(demoAccountFailures, DEMO_FAILURE_WINDOW_MINUTES * 60 * 1000, now);
+    if (failuresInWindow.length >= DEMO_LOCK_THRESHOLD) {
       demoLockedUntil = now + DEMO_LOCK_MINUTES * 60 * 1000;
     }
   }
@@ -1230,8 +1233,12 @@
   var pwdMsg = null;
 
   function passwordOk(p) {
+    var loginName = DEMO_ACCOUNT.username.toLowerCase();
+    var reverse = Array.from(loginName).reverse().join('');
+    var normalized = p.toLowerCase();
     return p.length >= 8 && p.length <= 32 &&
-      /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p) && /[^A-Za-z0-9\s]/.test(p);
+      /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p) && /[^A-Za-z0-9\s]/.test(p) &&
+      !normalized.includes(loginName) && !normalized.includes(reverse);
   }
 
   var PWD_FIELDS = { newPwd: 'newPwdError', newPwd2: 'newPwd2Error' };
@@ -1329,7 +1336,7 @@
     pwdErrors = {};
     var p1 = $('newPwd').value, p2 = $('newPwd2').value;
     if (!p1) pwdErrors.newPwd = 'errNewPwdRequired';
-    else if (p1 === demoPassword) pwdErrors.newPwd = 'errPwdSame';
+    else if (DEMO_PASSWORD_HISTORY_COUNT > 0 && p1 === demoPassword) pwdErrors.newPwd = 'errPwdSame';
     else if (!passwordOk(p1)) pwdErrors.newPwd = 'errPwdPolicy';
     if (!p2) pwdErrors.newPwd2 = 'errNewPwd2Required';
     else if (p2 !== p1) pwdErrors.newPwd2 = 'errPwdMismatch';
@@ -1339,7 +1346,7 @@
       return;
     }
 
-    // 实际实现：此处提交改密，成功后初始凭据失效、该账户此前的会话全部失效（FR-AUTH-006）
+    // 正式服务完成改密后撤销该账户此前的会话。密码值的复用按 FR-SEC-002 校验。
     pwdSubmitting = true;
     var btn = $('pwdSubmitBtn');
     btn.disabled = true;
@@ -1352,7 +1359,7 @@
       }
       window.clearTimeout(pwdExpiryTimer);
       pwdSubmitting = false;
-      demoPassword = p1;                       // 初始凭据立即失效，新口令生效
+      demoPassword = p1;
       pwdChangedDone = true;
       pwdMsg = { key: 'pwdChanged', type: 'success' };
       renderPwdErrors();

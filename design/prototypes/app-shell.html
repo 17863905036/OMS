@@ -1664,9 +1664,11 @@
       errRequired: '此项为必填',
       errName: '账户名只能包含字母、数字、下划线或点，末尾不能是点，长度不能超过账户策略上限',
       errNameDup: '账户名已存在',
+      errAccountLimit: '已达账户总数上限（{limit}），无法新增账户',
       errEmail: '邮箱格式不正确',
       errPwdPolicy: '密码不满足复杂度要求：至少 8 位，且包含大小写字母、数字、特殊字符中的至少三类',
       errAccountPwdPolicy: '密码不满足当前账户密码策略，请按下方要求填写',
+      errAccountPwdUsername: '密码不能包含登录名或其倒序',
       errAccountPwdSame: '新密码不能与原密码相同',
       errPwdMismatch: '两次输入的密码不一致',
       errNoFile: '请先选择要导入的文件',
@@ -1696,8 +1698,9 @@
       navGroupUser: '用户管理组',
       opLock: '锁定',
       opActivate: '激活',
-      tipSecAdmin: '安全管理员可手动锁定符合条件的本地普通账户。内置管理员账号登录失败达到阈值时临时锁定，期满自动解锁',
+      tipSecAdmin: '安全管理员可手动锁定符合条件的本地普通账户，并恢复被手动锁定的账户',
       tipBuiltinNoLock: '内置账户不可手动锁定。登录失败触发的临时锁定到期自动解除',
+      tipTemporaryLock: '密码失败触发临时锁定，不能手动解除',
       tipBuiltinGroupFixed: '内置管理员账号固定在对应的用户组，不可换组或移出',
       tipSSONoLock: '三方SSO认证账户不允许被锁定',
       toastLocked: '账户「{name}」已锁定（原型演示）',
@@ -2422,29 +2425,32 @@
       yes: '是', no: '否',
 
       polMaxAccounts: '系统最大账户限制',
+      polMaxAccountsHint: '含内置及外部账号，仅在创建或导入时检查。设为 0 时禁止新增',
       polMinNameLen: '最短账户名长度',
       polMaxNameLen: '最长账户名长度',
       polFailThreshold: '登录密码校验失败阈值',
       polFailWindow: '密码失败统计窗口',
       polFailWindowHint: '按账号统计最近一段时间的密码校验失败，验证码错误不计入',
       polLockDuration: '账户锁定时间',
-      polAllowSameName: '是否允许创建同名用户',
-      polAllowSameNameHint: '仅支持与历史已删除的账户同名',
       polMinPwdLen: '最短密码长度',
       polMaxPwdLen: '最长密码长度',
       polRequireSpecial: '是否必须包含特殊字符',
-      polAllowUsername: '是否允许使用用户名或反向用户名',
-      polWeakCheck: '是否开启弱口令检查',
+      polAllowUsername: '密码是否允许包含登录名或其倒序',
+      polWeakCheck: '弱口令检查',
       polMachineFirstLoginChange: '纯机机账号首次登录时是否要求修改密码',
-      polHistoryCount: '密码与前N次不可重复',
+      polHistoryCount: '最近 N 个密码不可复用（含当前密码）',
       polNeverExpire: '密码是否永不过期',
       polMaxAge: '密码最长使用时间',
+      polMaxAgeHint: '从上次设置密码起算，下次登录时按当前值判断',
       polChangeInterval: '主动改密最短间隔',
+      polChangeIntervalHint: '仅用于普通账号主动改密',
       polExpireWarn: '到期N天前警告',
       polSessionTimeout: '会话超时时间',
+      polSessionTimeoutHint: '已有会话在下次鉴权时按新值判断',
       polMaxSessionHours: '最大会话时长',
       polMaxSessionHoursHint: '从登录起算，修改仅对新会话生效',
       polMaxSessions: '单个账户创建会话上限',
+      polMaxSessionsHint: '普通会话与改密受限会话共用上限，调低时保留已有会话',
       polErrRange: '取值需在 {min}-{max} 之间',
       polErrEmpty: '此项为必填',
       polErrLen: '最短长度不能大于最长长度',
@@ -2621,9 +2627,11 @@
       errRequired: 'This field is required',
       errName: 'Use letters, digits, underscores or dots within the account policy limit. Do not end with a dot.',
       errNameDup: 'This account name already exists',
+      errAccountLimit: 'Cannot add accounts. The account limit ({limit}) has been reached.',
       errEmail: 'Invalid email address',
       errPwdPolicy: 'Password too weak: 8+ characters with at least 3 of upper case, lower case, digit, symbol',
       errAccountPwdPolicy: 'The password does not meet the active account password policy.',
+      errAccountPwdUsername: 'The password must not contain the sign-in name or its reverse.',
       errAccountPwdSame: 'The new password must differ from the current password.',
       errPwdMismatch: 'The two passwords do not match',
       errNoFile: 'Please choose a file to import first',
@@ -2653,8 +2661,9 @@
       navGroupUser: 'User Management',
       opLock: 'Lock',
       opActivate: 'Activate',
-      tipSecAdmin: 'Security administrators can manually lock eligible local accounts. Built-in accounts lock temporarily after repeated sign-in failures and unlock automatically.',
+      tipSecAdmin: 'Security administrators can lock eligible local accounts and restore manually locked accounts.',
       tipBuiltinNoLock: 'Built-in accounts cannot be locked manually. Temporary locks after failed sign-ins expire automatically.',
+      tipTemporaryLock: 'A temporary lock after failed sign-ins cannot be cleared manually.',
       tipBuiltinGroupFixed: 'Built-in administrator accounts cannot be moved or removed from their groups',
       tipSSONoLock: 'Third-party SSO accounts cannot be locked',
       toastLocked: 'Account "{name}" locked (prototype)',
@@ -3379,29 +3388,32 @@
       yes: 'Yes', no: 'No',
 
       polMaxAccounts: 'Maximum number of accounts',
+      polMaxAccountsHint: 'Includes built-in and external accounts. Checked at creation and import. A limit of 0 blocks new accounts.',
       polMinNameLen: 'Minimum account name length',
       polMaxNameLen: 'Maximum account name length',
       polFailThreshold: 'Incorrect password attempts before lockout',
       polFailWindow: 'Password failure counting window',
       polFailWindowHint: 'Counts recent incorrect passwords per account. Verification code errors are excluded',
       polLockDuration: 'Account lock duration',
-      polAllowSameName: 'Allow reusing a name of a deleted account',
-      polAllowSameNameHint: 'Only names of previously deleted accounts may be reused',
       polMinPwdLen: 'Minimum password length',
       polMaxPwdLen: 'Maximum password length',
       polRequireSpecial: 'Require special characters',
       polAllowUsername: 'Allow the account name or its reverse in the password',
-      polWeakCheck: 'Enable weak-password check',
+      polWeakCheck: 'Weak-password check',
       polMachineFirstLoginChange: 'Require a password change at first sign-in for machine-only accounts',
-      polHistoryCount: 'Password must differ from the previous N',
+      polHistoryCount: 'Block reuse of the last N passwords (including the current password)',
       polNeverExpire: 'Password never expires',
       polMaxAge: 'Maximum password age',
+      polMaxAgeHint: 'Measured from the last password setting and checked at the next sign-in.',
       polChangeInterval: 'Minimum interval for voluntary password changes',
+      polChangeIntervalHint: 'Applies to voluntary password changes for standard accounts.',
       polExpireWarn: 'Warn N days before expiry',
       polSessionTimeout: 'Session idle timeout',
+      polSessionTimeoutHint: 'Existing sessions use the new limit on their next authorization check.',
       polMaxSessionHours: 'Maximum session duration',
       polMaxSessionHoursHint: 'Measured from sign-in. Changes apply to new sessions',
       polMaxSessions: 'Maximum sessions per account',
+      polMaxSessionsHint: 'Regular and restricted password-change sessions share the limit. Lowering it keeps existing sessions active.',
       polErrRange: 'Value must be between {min} and {max}',
       polErrEmpty: 'This field is required',
       polErrLen: 'The minimum cannot exceed the maximum',
@@ -4020,35 +4032,38 @@
   var MAX_SESSION_HOURS = 2147483647;
   var POLICY = {
     account: [
-      { id: 'maxAccounts',    key: 'polMaxAccounts',    type: 'int',  min: 0,  max: 1024, def: 50, unit: 'unitCount' },
+      { id: 'maxAccounts',    key: 'polMaxAccounts',    type: 'int',  min: 0,  max: 1024, def: 50, unit: 'unitCount',
+        hint: 'polMaxAccountsHint' },
       { id: 'minNameLen',     key: 'polMinNameLen',     type: 'int',  min: 1,  max: 1,    def: 1,  unit: 'unitChars', readonly: true },
       { id: 'maxNameLen',     key: 'polMaxNameLen',     type: 'int',  min: 32, max: 64,   def: 64, unit: 'unitChars' },
       { id: 'failThreshold',  key: 'polFailThreshold',  type: 'int',  min: 3,  max: 5,    def: 5,  unit: 'unitTimes' },
       { id: 'failWindow',     key: 'polFailWindow',     type: 'int',  min: 3,  max: 30,   def: 5,  unit: 'unitMin',
         hint: 'polFailWindowHint' },
-      { id: 'lockDuration',   key: 'polLockDuration',   type: 'int',  min: 5, max: 30,    def: 5, unit: 'unitMin' },
-      { id: 'allowSameName',  key: 'polAllowSameName',  type: 'bool', def: false, hint: 'polAllowSameNameHint' }
+      { id: 'lockDuration',   key: 'polLockDuration',   type: 'int',  min: 5, max: 30,    def: 5, unit: 'unitMin' }
     ],
     password: [
       { id: 'minPwdLen',           key: 'polMinPwdLen',           type: 'int',  min: 8,  max: 32,  def: 8,  unit: 'unitChars' },
       { id: 'maxPwdLen',           key: 'polMaxPwdLen',           type: 'int',  min: 8,  max: 32,  def: 32, unit: 'unitChars' },
       { id: 'requireSpecial',      key: 'polRequireSpecial',      type: 'bool', def: true },
       { id: 'allowUsername',       key: 'polAllowUsername',       type: 'bool', def: false },
-      { id: 'weakCheck',           key: 'polWeakCheck',           type: 'bool', def: true },
+      { id: 'weakCheck',           key: 'polWeakCheck',           type: 'bool', def: true, readonly: true },
       { id: 'machineFirstLoginChange', key: 'polMachineFirstLoginChange', type: 'bool', def: false },
       { id: 'historyCount',        key: 'polHistoryCount',        type: 'int',  min: 0,  max: 5,   def: 5,  unit: 'unitTimes' },
       { id: 'neverExpire',         key: 'polNeverExpire',         type: 'bool', def: false },
       { id: 'maxAge',              key: 'polMaxAge',              type: 'int',  min: 30, max: 999, def: 90, unit: 'unitDay',
-        dep: ['neverExpire', false] },
-      { id: 'changeInterval',      key: 'polChangeInterval',      type: 'int',  min: 3,  max: 10,  def: 5,  unit: 'unitMin' },
+        dep: ['neverExpire', false], hint: 'polMaxAgeHint' },
+      { id: 'changeInterval',      key: 'polChangeInterval',      type: 'int',  min: 3,  max: 10,  def: 5,  unit: 'unitMin',
+        hint: 'polChangeIntervalHint' },
       { id: 'expireWarn',          key: 'polExpireWarn',          type: 'int',  min: 3,  max: 10,  def: 7,  unit: 'unitDay',
         dep: ['neverExpire', false] }
     ],
     session: [
-      { id: 'sessionTimeout', key: 'polSessionTimeout', type: 'int', min: 5, max: 120, def: 10, unit: 'unitMin' },
+      { id: 'sessionTimeout', key: 'polSessionTimeout', type: 'int', min: 5, max: 120, def: 10, unit: 'unitMin',
+        hint: 'polSessionTimeoutHint' },
       { id: 'maxSessionHours', key: 'polMaxSessionHours', type: 'int', min: 1,
         max: MAX_SESSION_HOURS, def: MAX_SESSION_HOURS, unit: 'unitHour', hint: 'polMaxSessionHoursHint' },
-      { id: 'maxSessions',    key: 'polMaxSessions',    type: 'int', min: 1, max: 50,  def: 10, unit: 'unitCount' }
+      { id: 'maxSessions',    key: 'polMaxSessions',    type: 'int', min: 1, max: 50,  def: 10, unit: 'unitCount',
+        hint: 'polMaxSessionsHint' }
     ]
   };
 
@@ -4067,7 +4082,9 @@
     return {
       min: polValues.minPwdLen,
       max: polValues.maxPwdLen,
-      requireSpecial: String(polValues.requireSpecial) === 'true'
+      requireSpecial: String(polValues.requireSpecial) === 'true',
+      allowUsername: String(polValues.allowUsername) === 'true',
+      historyCount: Number(polValues.historyCount)
     };
   }
 
@@ -4095,11 +4112,12 @@
   function polRowHTML(f) {
     var ctrl;
     if (f.type === 'bool') {
+      var readOnly = f.readonly ? ' disabled' : '';
       ctrl = '<div class="pol-seg" data-bool="' + f.id + '">' +
         '<button type="button" class="pol-seg-btn' + (String(polValues[f.id]) === 'true' ? ' is-on' : '') +
-          '" data-val="true">' + t('yes') + '</button>' +
+          '" data-val="true"' + readOnly + '>' + t('yes') + '</button>' +
         '<button type="button" class="pol-seg-btn' + (String(polValues[f.id]) === 'false' ? ' is-on' : '') +
-          '" data-val="false">' + t('no') + '</button>' +
+          '" data-val="false"' + readOnly + '>' + t('no') + '</button>' +
       '</div>';
     } else {
       ctrl = '<input class="pol-input" type="number" inputmode="numeric" id="pol_' + f.id + '"' +
@@ -4158,6 +4176,7 @@
     });
     content.querySelectorAll('[data-bool]').forEach(function (seg) {
       var id = seg.getAttribute('data-bool');
+      if (fieldById(id).readonly) return;
       seg.querySelectorAll('.pol-seg-btn').forEach(function (b) {
         b.addEventListener('click', function () {
           polValues[id] = b.getAttribute('data-val');
@@ -4182,6 +4201,7 @@
   /* 保存校验：先检查单项取值，再检查各策略字段之间的约束 */
   function saveSecurityPolicy() {
     var bad = null;
+    var candidate = Object.assign({}, polValues);
     ['account', 'password', 'session'].forEach(function (grp) {
       POLICY[grp].forEach(function (f) {
         if (f.type !== 'int' || f.readonly || !isFieldEnabled(f)) return;
@@ -4197,7 +4217,8 @@
         }
         var n = Number(v);
         var wholeHours = f.id === 'maxSessionHours';
-        if (n < f.min || n > f.max || ((wholeHours || f.id === 'maxNameLen') && !Number.isInteger(n))) {
+        var wholeValue = grp === 'password' || wholeHours || f.id === 'maxNameLen' || f.id === 'maxAccounts';
+        if (n < f.min || n > f.max || (wholeValue && !Number.isInteger(n))) {
           row.classList.add('has-error');
           var rangeError = wholeHours ? 'polErrSessionHours' : 'polErrRange';
           row.querySelector('.pol-meta').textContent = tf(rangeError, { min: f.min, max: f.max });
@@ -4205,16 +4226,16 @@
           return;
         }
         row.querySelector('.pol-meta').textContent = polFieldMeta(f);
-        polValues[f.id] = n;
+        candidate[f.id] = n;
       });
     });
-    if (Number(polValues.minPwdLen) > Number(polValues.maxPwdLen)) {
+    if (Number(candidate.minPwdLen) > Number(candidate.maxPwdLen)) {
       var passwordRow = content.querySelector('[data-field="maxPwdLen"]');
       passwordRow.classList.add('has-error');
       passwordRow.querySelector('.pol-meta').textContent = t('polErrLen');
       bad = bad || fieldById('maxPwdLen');
     }
-    if (!bad && polValues.sessionTimeout > polValues.maxSessionHours * 60) {
+    if (!bad && candidate.sessionTimeout > candidate.maxSessionHours * 60) {
       var idleRow = content.querySelector('[data-field="sessionTimeout"]');
       idleRow.classList.add('has-error');
       idleRow.querySelector('.pol-meta').textContent = t('polErrIdleOverMax');
@@ -4225,6 +4246,7 @@
       if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
+    polValues = candidate;
     accountNameMaxLength = polValues.maxNameLen;
     accountPasswordRules = configuredAccountPasswordRules();
     toast(t('toastSecSaved'), 'ok');
@@ -4325,7 +4347,7 @@
     { name: 'wangfang', status: 'active', group: 'g-ops', auth: 'sso',
       email: 'wangfang@example.com', online: true,
       remark: { zh: '由 SSO 导入', en: 'Imported via SSO' } },
-    { name: 'sunlei', status: 'locked', group: 'g-readonly', auth: 'local',
+    { name: 'sunlei', status: 'locked', lockReason: 'password-failure', group: 'g-readonly', auth: 'local',
       email: 'sunlei@example.com', online: false, remark: { zh: '', en: '' } }
   ];
 
@@ -4397,6 +4419,8 @@
       if (a.builtin || a.auth === 'sso') {
         actions = '<span class="cell-empty" title="' +
                   esc(t(a.builtin ? 'tipBuiltinNoLock' : 'tipSSONoLock')) + '">—</span>';
+      } else if (a.lockReason === 'password-failure') {
+        actions = '<span class="cell-empty" title="' + esc(t('tipTemporaryLock')) + '">—</span>';
       } else {
         var locking = a.status === 'active';
         actions = '<button type="button" class="link-btn" data-act="' +
@@ -4642,7 +4666,8 @@
         }
         if (!a.builtin && a.auth !== 'sso' &&
                  ((act === 'lock' && a.status === 'active') ||
-                  (act === 'activate' && (a.status === 'pending' || a.status === 'locked')))) {
+                  (act === 'activate' && (a.status === 'pending' ||
+                    (a.status === 'locked' && a.lockReason !== 'password-failure'))))) {
           a.status = act === 'lock' ? 'locked' : 'active';
           if (act === 'lock') {
             a.online = false;                  // 锁定会终止该账户在线会话（FR-ACC-004）
@@ -8796,6 +8821,11 @@
     var e = {};
     var m = drawerState.mode;
 
+    if ((m === 'create' || m === 'import') && ACCOUNTS.length >= polValues.maxAccounts) {
+      toast(tf('errAccountLimit', { limit: polValues.maxAccounts }), 'info');
+      return false;
+    }
+
     if (m === 'create') {
       var name = val('fName');
       if (!name) e.fName = 'errRequired';
@@ -8819,9 +8849,19 @@
     if (m === 'selfpwd' && !val('fOldPwd')) e.fOldPwd = 'errOldPwd';
     if (m === 'create' || m === 'reset' || m === 'selfpwd') {
       var p1 = val('fPwd'), p2 = val('fPwd2');
+      var accountName = m === 'create' ? val('fName') : (drawerState.account || { name: state.role }).name;
       if (!p1) e.fPwd = 'errRequired';
-      else if (m === 'selfpwd' && p1 === val('fOldPwd')) e.fPwd = 'errAccountPwdSame';
-      else if (!accountPasswordOk(p1)) e.fPwd = 'errAccountPwdPolicy';
+      else if (m === 'selfpwd' && accountPasswordRules.historyCount > 0 && p1 === val('fOldPwd')) {
+        e.fPwd = 'errAccountPwdSame';
+      } else if (!accountPasswordOk(p1)) {
+        e.fPwd = 'errAccountPwdPolicy';
+      } else if (!accountPasswordRules.allowUsername && accountName) {
+        var loginName = accountName.toLowerCase();
+        var reverse = Array.from(loginName).reverse().join('');
+        if (p1.toLowerCase().includes(loginName) || p1.toLowerCase().includes(reverse)) {
+          e.fPwd = 'errAccountPwdUsername';
+        }
+      }
       if (!p2) e.fPwd2 = 'errRequired';
       else if (p2 !== p1) e.fPwd2 = 'errPwdMismatch';
     }

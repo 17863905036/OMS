@@ -3623,8 +3623,8 @@ def main():
         sec_acts = s.js("""return Array.from(document.querySelectorAll(
                              'table.data tbody tr[data-name] .link-btn'))
                              .map(function(b){return b.innerText.trim();});""")
-        check("仅本地普通账户有「锁定 / 激活」按钮（3 个）",
-              set(sec_acts) <= {"锁定", "激活"} and len(sec_acts) == 3,
+        check("符合条件的本地普通账户有「锁定 / 激活」按钮（2 个）",
+              set(sec_acts) <= {"锁定", "激活"} and len(sec_acts) == 2,
               f"{len(sec_acts)} 个按钮，取值 {sorted(set(sec_acts))}")
         check("内置账户（admin/secadmin/secauditor）操作列直接隐藏锁定按钮",
               s.js("""return ['admin','secadmin','secauditor'].every(function(n){
@@ -3633,13 +3633,11 @@ def main():
               s.js("""return JSON.stringify(['admin','secadmin','secauditor'].map(function(n){
                         var r=document.querySelector('tr[data-name="'+n+'"]');
                         return n+':'+r.querySelector('.row-actions').innerText.trim();}));"""))
-        check("本地普通账户可锁定",
-              s.js("""return ['zhangwei','sunlei'].every(function(n){
-                        var b=document.querySelector('tr[data-name="'+n+'"] .link-btn');
-                        return b && !b.disabled;});"""),
-              s.js("""return JSON.stringify(['zhangwei','sunlei'].map(function(n){
-                        var b=document.querySelector('tr[data-name="'+n+'"] .link-btn');
-                        return n+':'+(b?(b.disabled?'disabled':'enabled'):'absent');}));"""))
+        check("因密码失败临时锁定的普通账号隐藏激活入口",
+              s.js("""var r = document.querySelector('tr[data-name="sunlei"]');
+                      return r.querySelector('.badge-locked') &&
+                        !r.querySelector('.row-actions .link-btn') &&
+                        r.querySelector('.row-actions .cell-empty').title === '密码失败触发临时锁定，不能手动解除';"""))
         check("三方SSO认证账户不允许锁定，操作列隐藏按钮",
               s.js("""return ['chenjing','wangfang'].every(function(n){
                         var r=document.querySelector('tr[data-name="'+n+'"]');
@@ -3652,7 +3650,7 @@ def main():
                         .getAttribute('title');""") == "三方SSO认证账户不允许被锁定",
               s.js("""return document.querySelector('tr[data-name="chenjing"] .cell-empty')
                         .getAttribute('title');"""))
-        check("已激活账户显示「锁定」、已锁定账户显示「激活」",
+        check("已激活账户显示「锁定」、被手动锁定的账户显示「激活」",
               s.js("""return document.querySelector('tr[data-name="zhangwei"] .link-btn')
                         .innerText.trim();""") == "锁定" and
               s.js("""return document.querySelector('tr[data-name="liuyang"] .link-btn')
@@ -3752,14 +3750,13 @@ def main():
           ("登录密码校验失败阈值", "3", "5", "5"),
           ("密码失败统计窗口", "3", "30", "5"),
           ("账户锁定时间", "5", "30", "5"),
-          ("是否允许创建同名用户", None, None, "否"),
           ("最短密码长度", "8", "32", "8"),
           ("最长密码长度", "8", "32", "32"),
           ("是否必须包含特殊字符", None, None, "是"),
-          ("是否允许使用用户名或反向用户名", None, None, "否"),
-          ("是否开启弱口令检查", None, None, "是"),
+          ("密码是否允许包含登录名或其倒序", None, None, "否"),
+          ("弱口令检查", None, None, "是"),
           ("纯机机账号首次登录时是否要求修改密码", None, None, "否"),
-          ("密码与前N次不可重复", "0", "5", "5"),
+          ("最近 N 个密码不可复用（含当前密码）", "0", "5", "5"),
           ("密码是否永不过期", None, None, "否"),
           ("密码最长使用时间", "30", "999", "90"),
           ("主动改密最短间隔", "3", "10", "5"),
@@ -3770,9 +3767,12 @@ def main():
         ]
         got = [(x["name"], x["min"], x["max"], x["val"]) for x in spec]
         mismatch = [(e, g) for e, g in zip(expect, got) if tuple(e) != g]
-        check("21 项的展示名 / 范围 / 默认值全部一致", got == expect,
+        check("20 项的展示名 / 范围 / 默认值全部一致", got == expect,
               str(mismatch[:3]) if mismatch else f"{len(got)} 项逐项核对通过")
         check("用户名最短长度固定为 1", s.js("return document.getElementById('pol_minNameLen').readOnly;"))
+        check("弱口令检查固定开启", s.js("""var field = document.querySelector('[data-bool="weakCheck"]');
+              return field.querySelector('[data-val="true"]').classList.contains('is-on') &&
+                Array.from(field.querySelectorAll('button')).every(function (b) { return b.disabled; });"""))
         check("范围提示按「取值范围 x-y」展示",
               spec[0]["meta"] == "取值范围 0-1024", spec[0]["meta"])
         check("密码失败统计窗口带说明文案",

@@ -99,8 +99,8 @@
 | FR-3RD-003 | CA 服务器接入 | M14 | DD-09 | 3.4.2 | 冲突 C-11 |
 | FR-3RD-004 | SMTP 邮件服务器接入 | M14 | DD-09 | 3.7.5、2.6 | 覆盖 |
 | FR-SEC-001 | 配置账户策略 | M15 | DD-02 | 3.2.3 | 缺失 G-03 |
-| FR-SEC-002 | 配置密码策略 | M15 | DD-02 | 4.11、3.2.5 | DD 承接 |
-| FR-SEC-003 | 配置会话策略 | M15 | DD-02 | 3.2.2、3.8.4 | 覆盖 |
+| FR-SEC-002 | 配置密码策略 | M15 | DD-02 | 4.11、3.2.5 | 已确认配置值及生效时机，DD 承接 |
+| FR-SEC-003 | 配置会话策略 | M15 | DD-02 | 3.2.2、3.8.4 | 已确认参数、生效时机及普通会话与受限会话共用上限 |
 | FR-PERM-001 | 接口权限控制 | M16 | DD-04 | 3.1.2、3.1.3、3.8.3 | 覆盖 |
 | FR-PERM-002 | 菜单可见性控制 | M16 | DD-04/DD-11 | 2.5、3.8.3 | 冲突 C-02 |
 | FR-PERM-003 | 按钮可见性控制 | M16 | DD-04/DD-11 | 3.1.3、3.8.3 | 冲突 C-01 |
@@ -189,7 +189,7 @@
 | `IF-ACC-UPDATE` | account | DD-01 | oms-identity | Web | 修改邮箱及用户组，账户名只读。换组立即使旧会话失效。三个默认内置管理员账号只读 | 待实现 |
 | `IF-ACC-DELETE` | account | DD-01 | oms-identity | Web | 删除本地或外部账号（单个/批量）。任一目标无法删除时整批拒绝，返回对应项和原因 | 待实现 |
 | `IF-ACC-LOCK` | account | DD-01 | oms-identity | Web | 手动锁定，服务端按 M01 §3.4 检查资格 | 待实现 |
-| `IF-ACC-ACTIVATE` | account | DD-01 | oms-identity | Web | 激活。外部账号暂纳入安全管理员审核范围，开发时待确认（G-04） | 待实现 |
+| `IF-ACC-ACTIVATE` | account | DD-01 | oms-identity | Web | 激活待激活账号和恢复手动锁定账号，操作留痕。登录失败临时锁定拒绝激活。外部账号暂纳入安全管理员审核范围，开发时待确认（G-04） | 待实现 |
 | `IF-ACC-RESETPWD` | account | DD-01 | oms-identity | Web | 系统管理员填写普通本地账号的新密码。重置成功后立即终止既有会话并设置下次登录强制改密 | 待实现 |
 | `IF-ACC-IMPORT` | sso | DD-03 | oms-sso | Web | 外部账号导入 | 待实现 |
 | `IF-UG-CRUD` | authz | DD-04 | oms-authz | Web | 用户组增删改查 | 待实现 |
@@ -282,7 +282,7 @@
 
 | 表名 | 数据域 | 属主 DD | 被哪些 DD 引用 | 关键关系 | 增长特征 |
 | --- | --- | --- | --- | --- | --- |
-| `account` | 身份 | DD-01 | 02、03、04、05、06、09、11 | → `user_group` | 平稳 |
+| `account` | 身份 | DD-01 | 02、03、04、05、06、09、11 | → `user_group`；记录账户持久状态（含手动锁定）。密码失败临时锁定由 Redis 标记维护 | 平稳 |
 | `account_credential` | 身份 | DD-01 | 02 | 1–1 `account`（仅本地账号有） | 平稳 |
 | `agreement` | 身份 | DD-02 | 01、05 | N–1 `account`，账号与协议版本唯一 | 平稳 |
 | `user_group` | 授权 | DD-04 | 01、03、05、11 | 1–N `account` | 平稳 |
@@ -297,7 +297,7 @@
 | `resource` | 授权 | DD-04 | 11 | → `resource_group`、`resource_type` | 随上层业务 |
 | `resource_group` | 授权 | DD-04 | 01、03、11 | 1–N `resource` | 平稳 |
 | `auth_session` | 会话 | DD-02 | 05、06 | → `account` | 有界（在线数） |
-| `login_attempt` | 会话 | DD-02 | 05 | → `account`/来源 | 中频 |
+| `login_attempt` | 会话 | DD-02 | 03、05 | 账号 ID 可空，记录登录名、时间、来源 IP、方式、结果、原因码及请求标识；以尝试标识关联审计事件 | 每次 OMS 登录尝试追加 |
 | `policy_config` | 策略 | DD-02 | 01、03 | 键值 | 极平稳 |
 | `policy_change` | 策略 | DD-02 | 05 | → `policy_config` | 低频（不可变） |
 | `sso_client` | 单点 | DD-03 | 11 | 1–N `ticket` | 平稳 |
@@ -482,7 +482,7 @@
 | --- | --- | --- | --- |
 | `systemAdmin` | 系统管理员 | 账户与授权管理、资源操作、用户增删改日志及资源日志，运维权限按 §6.1 | 系统管理员组固定绑定 |
 | `securityAdmin` | 系统安全管理员 | 所有用户组账户的激活、符合规则的账户锁定、三类安全策略 | 系统安全管理员组固定绑定 |
-| `auditAdmin` | 系统审计员 | 用户增删改、组及授权变更日志和所有资源组的业务资源日志 | 系统审计员组固定绑定，额外权限待确认 |
+| `auditAdmin` | 系统审计员 | 查阅系统操作日志中的所有安全日志和操作日志，包括登录记录及所有用户、组、授权关系和资源组相关记录 | 系统审计员组固定绑定，导出及额外权限待确认 |
 | 待登记 | 组管理员 | 获授权的业务资源操作及资源日志查询 | 普通用户组绑定，受关联资源组限制 |
 | 待登记 | 组审计员 | 获授权资源组内的资源日志审计 | 普通用户组绑定，额外权限待确认 |
 | `m2mAccess` | 准入角色 | `fn.auth.token.api` | 只决定 token 通道，不承载业务权限 |
@@ -690,18 +690,18 @@ W-01…W-11 已在主文档 9.3 登记。本次审计新增的待回写项见 1.
 
 > 只登记**跨域、有默认值、需要评审**的项；完整清单元数据归各 DD 的配置项章节。四类来源优先级：`Secret` > `ConfigMap` > `DB` > `内置默认值`（主文档 3.8.4）。
 
-**对账口径**：旧稿 22 项，移除 4 项，新增 SMTP 发送周期默认值、上游登出开关、CAS 协议版本、用户名长度上限、最大会话时长和密码失败统计窗口，现共 **24 项**。废弃项见本节末尾。
+**对账口径**：旧稿 22 项，移除 4 项，新增 SMTP 发送周期默认值、上游登出开关、CAS 协议版本、用户名长度上限、账户总数上限、最大会话时长和密码失败统计窗口，现共 **25 项**。废弃项见本节末尾。
 
 | 键 | 默认 | 范围 | 来源 | 生效 | 属主 |
 | --- | --- | --- | --- | --- | --- |
-| `oms.session.idle-timeout-min` | 10 | 5–120 | DB（会话策略） | 新会话立即，既有会话下次判定 | DD-02 |
+| `oms.session.idle-timeout-min` | 10 | 5–120 | DB（会话策略） | 新会话使用新值，既有普通会话下次鉴权先判超时再续期，已过期会话保持失效 | DD-02 |
 | `oms.session.max-duration-hours` | 2147483647 | 1–2147483647（整数小时） | DB（会话策略） | 保存后仅新建会话 | DD-02 |
-| `oms.session.max-per-user` | 10 | 1–50 | DB（会话策略） | 下次判定新登录时生效，包含默认内置管理员账号 | DD-02 |
-| `oms.login.fail-threshold` | 5 | 3–5 | DB（账户策略） | 立即 | DD-02 |
-| `oms.login.fail-window-minutes` | 5 | 3–30 | DB（账户策略） | 立即 | DD-02 |
-| `oms.login.lock-minutes` | 5 | 5–30 | DB（账户策略） | 立即 | DD-02 |
-| `oms.pwd.max-age-days` | 90 | 30–999 | DB（密码策略） | 立即 | DD-02 |
-| `oms.pwd.history-count` | 5 | 0–5 | DB | 立即 | DD-02 |
+| `oms.session.max-per-user` | 10 | 1–50 | DB（会话策略） | 普通会话和强制改密受限会话共用。新建会话使用最新上限，调低后保留已有会话 | DD-02 |
+| `oms.login.fail-threshold` | 5 | 3–5 | DB（账户策略） | 保存成功后用于下一次实际密码失败判定 | DD-02 |
+| `oms.login.fail-window-minutes` | 5 | 3–30 | DB（账户策略） | 保存成功后用于后续密码失败统计；Redis 保留上限固定为 30 分钟 | DD-02 |
+| `oms.login.lock-minutes` | 5 | 5–30 | DB（账户策略） | 仅用于新触发的锁定和对应 Redis 标记，已有标记沿用原截止时间 | DD-02 |
+| `oms.pwd.max-age-days` | 90 | 30–999 | DB（密码策略） | 下一次登录按当前配置、最近一次成功设置密码的时间判定；密码永不过期时跳过校验 | DD-02 |
+| `oms.pwd.history-count` | 5 | 0–5，当前密码计作第 1 个 | DB | 用于后续创建、重置或改密的密码校验 | DD-02 |
 | `oms.license.check-interval-min` | 60 | ≥5 | **ConfigMap** | 下一轮 | DD-08 |
 | `oms.license.expire-warn-days` | 30 | 1–365 | ConfigMap | 下一轮 | DD-08 |
 | `oms.license.metric-warn-percent` | 90 | 50–100 | ConfigMap | 下一轮 | DD-08 |
@@ -717,7 +717,8 @@ W-01…W-11 已在主文档 9.3 登记。本次审计新增的待回写项见 1.
 | `oms.smtp.send-period-min` | 30 | 1–1440 | DB（SMTP 配置） | 保存即生效 | DD-09 |
 | `oms.sso.upstream-logout` | global | global / local | ConfigMap | 下一次登出 | DD-03 |
 | `oms.sso.cas.protocol` | 2.0 | 2.0 / 3.0 | ConfigMap | 重启（或下一次认证） | DD-03 |
-| `oms.account.username-max-len` | 64 | 32–64 | DB（账户策略） | 立即（新建与改名） | DD-02 |
+| `oms.account.username-max-len` | 64 | 32–64 | DB（账户策略） | 保存成功后用于新建本地账号 | DD-01 / DD-02 |
+| `oms.account.max-count` | 50 | 0–1024 | DB（账户策略） | 保存成功后用于创建本地账号和导入新外部账号 | DD-01 / DD-02 |
 
 > **已废弃并移除**：`oms.ca.auto-renew-days`（证书不自动续签，主文档 3.4）；`oms.oplog.retain-days`（操作日志保留至转储，主文档 8.7）；`oms.alarm.report.enabled`、`oms.alarm.report.min-level`（当前设计为全级别上报、无总开关，C-04 未裁决前不登记）。
 
