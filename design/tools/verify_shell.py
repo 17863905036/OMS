@@ -2485,8 +2485,9 @@ def main():
             return Array.from(r.children).slice(0,5).map(function(c){return c.innerText.trim();});});""")
         check("成员数量与该组成员数一致（运维组 3 人 / 只读审计组 2 人）",
               ugrows[3][2] == "3 人" and ugrows[4][2] == "2 人", str([r[2] for r in ugrows]))
-        check("已绑定角色列展示绑定结果",
-              ugrows[0][3] == "系统管理员" and ugrows[3][3] == "运维员", str([r[3] for r in ugrows]))
+        check("已绑定角色列同时展示功能角色和准入角色",
+              ugrows[0][3] == "系统管理员、网页登录" and ugrows[3][3] == "组管理员、网页登录",
+              str([r[3] for r in ugrows]))
         check("已关联资源组列展示关联结果（安全管理员组为空值）",
               ugrows[1][4] == "—" and "生产资源组" in ugrows[3][4], str([r[4] for r in ugrows]))
         check("操作列为 修改 / 成员 / 权限配置 / 删除",
@@ -2526,21 +2527,22 @@ def main():
         s.click("#btnUgCreate"); time.sleep(0.45)
         check("抽屉标题=创建用户组",
               s.js("return document.getElementById('drawerTitle').innerText.trim()") == "创建用户组")
-        check("创建表单=用户组名称 + 用途说明（均为必填）",
+        check("创建表单要求名称、用途说明及登录准入",
               s.js("""return Array.from(document.querySelectorAll('#drawerBody .f-label'))
                         .map(function(e){return [e.innerText.replace('*','').trim(),
                           e.querySelector('.req')?'required':'optional'];});""")
-              == [["用户组名称", "required"], ["用途说明", "required"]])
+              == [["用户组名称", "required"], ["用途说明", "required"], ["登录准入", "required"]])
         check("用途说明为多行文本并说明必填原因",
               s.js("return document.getElementById('grpDesc').tagName") == "TEXTAREA"
               and "用途说明为必填" in
                   s.js("return document.querySelector('[data-field=\"grpDesc\"] .f-hint').innerText"))
         s.click("#drawerSubmit"); time.sleep(0.4)
-        check("名称与用途说明未填写时被拦截",
-              s.js("""return document.querySelectorAll('#drawerBody .f-field.has-error').length;""") == 2)
+        check("名称、用途说明及登录准入未填写时被拦截",
+              s.js("""return document.querySelectorAll('#drawerBody .f-field.has-error').length;""") == 3)
         s.js("""function svg(id,v){var e=document.getElementById(id);e.value=v;
                   e.dispatchEvent(new Event('input',{bubbles:true}));}
                 svg('grpName','运维组');svg('grpDesc','重名测试');""")
+        s.click('#drawerBody input[value="humanAccess"]')
         time.sleep(0.3)
         s.click("#drawerSubmit"); time.sleep(0.4)
         check("名称重复时拒绝创建并提示",
@@ -2548,12 +2550,21 @@ def main():
         s.js("""function sv2(id,v){var e=document.getElementById(id);e.value=v;
                   e.dispatchEvent(new Event('input',{bubbles:true}));}
                 sv2('grpName','网络运维组');sv2('grpDesc','负责网络设备的日常运维');""")
+        s.click('#drawerBody input[value="humanAccess"]')
+        s.click("#drawerSubmit")
+        check("名称与用途说明完整但未选准入角色时拒绝创建",
+              s.js("""return document.querySelector('[data-field="admissionRoles"].has-error .f-error').innerText;""")
+              == "请选择至少一个准入角色。"
+              and s.js("return document.querySelectorAll('table.data tbody tr').length") == 5)
+        s.click('#drawerBody input[value="m2mAccess"]')
         time.sleep(0.3)
         s.shot("69-usergroup-create.png")
         s.click("#drawerSubmit"); time.sleep(0.5)
         check("创建成功后列表新增该用户组（6 个）",
               s.js("return document.querySelectorAll('table.data tbody tr').length") == 6
-              and "网络运维组" in s.js("return document.querySelector('table.data tbody').innerText"))
+              and s.js("""return Array.from(document.querySelectorAll('tr[data-ug]')).some(function (row) {
+                  return row.cells[0].innerText === '网络运维组' && row.cells[3].innerText === '机机接口登录';
+                });"""))
         # 清理：删除刚创建的组，避免影响后续用例
         s.js("""var rows=Array.from(document.querySelectorAll('table.data tbody tr'));
                 var r=rows.filter(function(x){return x.innerText.indexOf('网络运维组')>=0;})[0];
@@ -2662,62 +2673,69 @@ def main():
               == "—")
         s.go("#/settings/user-group")
 
-        # --- 权限配置：绑定角色 + 关联资源组 ---
+        # --- 权限配置：登录准入、绑定角色和关联资源组 ---
         s.js("""document.querySelector('tr[data-ug="g-ops"] [data-ug-act="perm"]').click();""")
         time.sleep(0.5)
-        check("抽屉标题=权限配置，分「绑定角色」「关联资源组」两栏",
+        check("权限配置展示登录准入、绑定角色和关联资源组",
               s.js("return document.getElementById('drawerTitle').innerText.trim()") == "权限配置"
-              and s.texts("#drawerBody .f-section") == ["绑定角色", "关联资源组"],
+              and s.texts("#drawerBody .f-section") == ["登录准入", "绑定角色", "关联资源组"],
               str(s.texts("#drawerBody .f-section")))
         perm_tables = s.js("""return Array.from(document.querySelectorAll('#drawerBody .mini-table')).map(function(t){
             return Array.from(t.querySelectorAll('thead th')).map(function(e){return e.innerText.trim();});});""")
         check("绑定角色表=角色名称/职责说明，关联资源组表=资源组名称/资源数量",
               perm_tables[0] == ["角色名称", "职责说明", ""]
               and perm_tables[1] == ["资源组名称", "资源数量", ""], str(perm_tables))
-        check("带出当前绑定：运维员 1 个角色、2 个资源组",
+        check("带出当前绑定：组管理员 1 个角色、2 个资源组",
               s.js("""return document.querySelectorAll('#drawerBody .mini-table')[0]
                         .querySelectorAll('tbody tr').length;""") == 1
               and s.js("""return document.querySelectorAll('#drawerBody .mini-table')[1]
                             .querySelectorAll('tbody tr').length;""") == 2)
         s.shot("72-usergroup-perm.png")
+        s.click("#btnEditAdmissionRoles")
+        s.click('#modalBody input[value="humanAccess"]')
+        s.click("#modalConfirm")
+        check("移除最后一个准入角色时拒绝保存，原绑定仍有效",
+              s.js("return !document.getElementById('modalMask').hidden;")
+              and s.texts("#modalBody .f-field.has-error .f-error") == ["请选择至少一个准入角色。"]
+              and s.texts("#ugAdmissionRoles") == ["网页登录"])
+        s.click('#modalBody input[value="m2mAccess"]')
+        s.click("#modalConfirm")
+        check("可以在同一次提交中把最后一个准入角色替换为另一种",
+              s.texts("#ugAdmissionRoles") == ["机机接口登录"])
+        s.click("#btnEditAdmissionRoles")
+        s.click('#modalBody input[value="humanAccess"]')
+        s.click("#modalConfirm")
+        check("允许同时绑定两个准入角色",
+              s.texts("#ugAdmissionRoles") == ["网页登录、机机接口登录"])
+        s.click("#btnEditAdmissionRoles")
+        s.click('#modalBody input[value="m2mAccess"]')
+        s.click("#modalConfirm")
+        check("绑定两个准入角色时允许移除一个",
+              s.texts("#ugAdmissionRoles") == ["网页登录"])
         # 绑定角色
         s.click("#btnBindRole"); time.sleep(0.5)
-        check("「绑定角色」弹出内置角色清单（含职责说明）",
+        check("「绑定角色」仅展示当前普通组可绑定的角色和职责说明",
               s.js("return document.getElementById('modalTitle').innerText.trim();") == "绑定角色"
               and s.texts("#modalBody .mini-table thead th") == ["", "角色名称", "职责说明"]
-              and s.js("return document.querySelectorAll('#modalBody .pick-row').length;") == 4)
-        s.js("""document.querySelectorAll('#modalBody .pick-row')[4-1].click();""")
+              and s.js("""return Array.from(document.querySelectorAll('#modalBody .pick-row'))
+                        .map(function (row) { return row.dataset.key; });""") == ["groupAuditor"])
+        s.click('#modalBody .pick-row[data-key="groupAuditor"]')
         time.sleep(0.3)
         s.click("#modalConfirm"); time.sleep(0.5)
         check("绑定后角色数变为 2",
               s.js("""return document.querySelectorAll('#drawerBody .mini-table')[0]
                         .querySelectorAll('tbody tr').length;""") == 2)
         # 解除角色绑定
-        s.js("""document.querySelector('#drawerBody [data-unbind-role="ops"]').click();""")
+        s.js("""document.querySelector('#drawerBody [data-unbind-role="groupAdmin"]').click();""")
         time.sleep(0.5)
         check("解除后角色数回到 1",
               s.js("""return document.querySelectorAll('#drawerBody .mini-table')[0]
                         .querySelectorAll('tbody tr').length;""") == 1)
-        # 普通用户组可以绑定一个管理员角色，但任意两个管理员角色都互斥。
-        for primary, conflicts in (
-            ("sysadmin", ("secadmin", "secauditor")),
-            ("secadmin", ("secauditor",)),
-        ):
-            s.click("#btnBindRole"); time.sleep(0.5)
-            s.click(f'#modalBody .pick-row[data-key="{primary}"]')
-            s.click("#modalConfirm"); time.sleep(0.5)
-            check(f"普通用户组可以绑定 {primary}",
-                  s.js(f"return !!document.querySelector('#drawerBody [data-unbind-role={primary}]');"))
-            for conflict in conflicts:
-                s.click("#btnBindRole"); time.sleep(0.5)
-                s.click(f'#modalBody .pick-row[data-key="{conflict}"]')
-                s.click("#modalConfirm"); time.sleep(0.5)
-                check(f"同一用户组绑定 {primary} 与 {conflict} 被拒绝",
-                      "三权分立" in s.js("return document.querySelector('#toastWrap').innerText")
-                      and not s.js(f"return !!document.querySelector('#drawerBody [data-unbind-role={conflict}]');"))
-            s.click(f'#drawerBody [data-unbind-role="{primary}"]'); time.sleep(0.5)
-            check(f"解除 {primary} 后角色数回到 1",
-                  s.js("return document.querySelector('#drawerBody .mini-table').tBodies[0].rows.length;") == 1)
+        s.click("#btnBindRole"); time.sleep(0.5)
+        check("系统级管理员角色不进入普通组候选清单",
+              s.js("""return Array.from(document.querySelectorAll('#modalBody .pick-row'))
+                        .map(function (row) { return row.dataset.key; });""") == ["groupAdmin"])
+        s.click("#modalCancel")
         s.click("#drawerSubmit"); time.sleep(0.4)
         # 关联资源组
         s.js("""document.querySelector('tr[data-ug="g-ops"] [data-ug-act="perm"]').click();""")
@@ -2746,6 +2764,9 @@ def main():
         # --- 内置用户组：绑定角色由系统固化，不允许添加 / 移除（OI-M04-007） ---
         s.js("""document.querySelector('tr[data-ug="g-sysadmin"] [data-ug-act="perm"]').click();""")
         time.sleep(0.5)
+        check("内置用户组固定使用网页登录，无法修改登录准入",
+              s.texts("#ugAdmissionRoles") == ["网页登录"]
+              and s.js("return document.getElementById('btnEditAdmissionRoles') === null;"))
         check("内置用户组「权限配置」的「绑定角色」置灰并给出原因",
               s.js("""var b=document.getElementById('btnBindRole');
                       return b && b.disabled && b.getAttribute('title')==='内置组不允许调整绑定角色';"""),
@@ -3685,7 +3706,7 @@ def main():
         vals = s.texts("#infoBody dd")
         check("展示了真实取值",
               vals[0] == "admin" and vals[1] == "系统管理员组"
-              and vals[2] == "系统管理员" and vals[3] == "admin@modelengine.local", str(vals))
+              and vals[2] == "系统管理员、网页登录" and vals[3] == "admin@modelengine.local", str(vals))
         s.shot("16-profile-modal.png")
         s.click("#infoClose"); time.sleep(0.3)
         check("窗口可关闭", s.js("return document.getElementById('infoMask').hidden"))

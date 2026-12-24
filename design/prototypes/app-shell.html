@@ -1018,6 +1018,9 @@
 
   /* 表单字段（与登录页一致的语言） */
   .f-field{ margin-bottom:18px; }
+  .admission-field{ min-width:0; padding:0; border:0; }
+  .admission-choices{ display:flex; flex-wrap:wrap; gap:8px 18px; }
+  .admission-choices label{ display:flex; align-items:center; gap:6px; }
   .f-label{
     display:block; margin-bottom:7px;
     font-size:13px; font-weight:550; color:var(--text-2);
@@ -2300,6 +2303,12 @@
       permTitle: '权限配置',
       permSub: '绑定角色（能力维度）与关联资源组（范围维度）相互独立，二者共同决定成员的权限（FR-ROLE-002 / FR-RG-004）',
       secBindRoles: '绑定角色',
+      secAdmissionRoles: '登录准入',
+      humanAccess: '网页登录',
+      m2mAccess: '机机接口登录',
+      editAdmissionRoles: '修改登录准入',
+      errAdmissionRequired: '请选择至少一个准入角色。',
+      toastAdmissionSaved: '登录准入已更新（原型演示）',
       secLinkResGroups: '关联资源组',
       btnBindRole: '绑定角色',
       tipBuiltinNoRoleChange: '内置组不允许调整绑定角色',
@@ -2313,7 +2322,8 @@
       linkResOk: '关联',
       roleEmpty: '该用户组未绑定任何角色：成员不具备任何访问能力，即使已关联资源组（FR-ROLE-002）',
       resLinkEmpty: '该用户组未关联任何资源组：成员虽具备角色能力，但没有任何可访问的具体资源（FR-ROLE-002）',
-      errRoleConflict: '违反三权分立要求：同一用户组最多绑定一个管理员角色（FR-ACC-001）',
+      errRoleUnavailable: '该角色当前不能绑定到普通用户组',
+      errRoleGroupUnavailable: '该用户组当前不能编辑角色绑定',
       errResAlready: '该资源组已关联',
       toastRoleBound: '已绑定角色（原型演示，相关成员会话被强制过期）',
       toastRoleUnbound: '已解除该角色绑定（原型演示）',
@@ -3263,6 +3273,12 @@
       permTitle: 'Permissions',
       permSub: 'Bound roles (capability) and linked resource groups (scope) are independent and together decide member permissions (FR-ROLE-002 / FR-RG-004)',
       secBindRoles: 'Bound Roles',
+      secAdmissionRoles: 'Login Access',
+      humanAccess: 'Web sign-in',
+      m2mAccess: 'Machine API sign-in',
+      editAdmissionRoles: 'Edit Login Access',
+      errAdmissionRequired: 'Select at least one login access role.',
+      toastAdmissionSaved: 'Login access updated (prototype)',
       secLinkResGroups: 'Linked Resource Groups',
       btnBindRole: 'Bind Role',
       tipBuiltinNoRoleChange: 'Built-in groups have fixed roles',
@@ -3276,7 +3292,8 @@
       linkResOk: 'Link',
       roleEmpty: 'No role bound: members have no capability at all, even if resource groups are linked (FR-ROLE-002)',
       resLinkEmpty: 'No resource group linked: members have role capabilities but no concrete resource to access (FR-ROLE-002)',
-      errRoleConflict: 'Separation-of-duties violation: one group can have at most one administrator role (FR-ACC-001)',
+      errRoleUnavailable: 'This role cannot currently be assigned to a standard group.',
+      errRoleGroupUnavailable: 'Role assignments for this group cannot currently be edited.',
       errResAlready: 'Already linked',
       toastRoleBound: 'Role bound (prototype; affected sessions are terminated)',
       toastRoleUnbound: 'Role unbound (prototype)',
@@ -3517,20 +3534,21 @@
 
   /* 内置角色（M03 FR-ROLE-001）：开发阶段内置、运行时不可新增/改名/删除，只能绑定到用户组 */
   var BUILTIN_ROLES = [
-    { id: 'sysadmin', zh: '系统管理员', en: 'System Administrator',
+    { id: 'systemAdmin', fixedGroup: true, zh: '系统管理员', en: 'System Administrator',
       duty: { zh: '系统配置、账户与用户组管理、角色绑定、备份恢复、证书维护、告警处置',
               en: 'System configuration, accounts and groups, role binding, backup, certificates, alarms' } },
-    { id: 'secadmin', zh: '安全管理员', en: 'Security Administrator',
+    { id: 'securityAdmin', fixedGroup: true, zh: '系统安全管理员', en: 'System Security Administrator',
       duty: { zh: '安全策略（账户/密码/会话）、账户激活与锁定',
               en: 'Security policies, account activation/locking' } },
-    { id: 'secauditor', zh: '审计管理员', en: 'Audit Administrator',
+    { id: 'auditAdmin', fixedGroup: true, zh: '系统审计员', en: 'System Auditor',
       duty: { zh: '日志查询与审计、授权关系查看（只读）',
               en: 'Log query and audit, read-only view of authorizations' } },
-    { id: 'ops', zh: '运维员', en: 'Operator',
-      duty: { zh: '日常运维操作：部署、训练任务、备份执行等',
-              en: 'Day-to-day operations: deployment, training jobs, backup execution' } },
-    { id: 'readonly', zh: '只读审计员', en: 'Read-only Auditor',
-      duty: { zh: '只读查看各类资源与日志', en: 'Read-only access to resources and logs' } }
+    { id: 'groupAdmin', zh: '组管理员', en: 'Group Administrator',
+      duty: { zh: '操作关联资源组中的获授权资源，并查看其操作日志',
+              en: 'Operate authorized resources in associated resource groups and view their operation logs' } },
+    { id: 'groupAuditor', zh: '组审计员', en: 'Group Auditor',
+      duty: { zh: '查看关联资源组中获授权资源的操作日志',
+              en: 'View operation logs for authorized resources in associated resource groups' } }
   ];
   function roleRef(id) { return BUILTIN_ROLES.filter(function (r) { return r.id === id; })[0]; }
   function roleName(r) { return state.lang === 'zh-CN' ? r.zh : r.en; }
@@ -3538,11 +3556,11 @@
   /* 用户组绑定的角色（M03 FR-ROLE-002：角色绑定到用户组，账户经用户组获得能力）
      系统管理员、安全管理员、审计管理员两两互斥（FR-ACC-001）。 */
   var GROUP_ROLES = {
-    'g-sysadmin': [roleRef('sysadmin')],
-    'g-secadmin': [roleRef('secadmin')],
-    'g-secauditor': [roleRef('secauditor')],
-    'g-ops': [roleRef('ops')],
-    'g-readonly': [roleRef('readonly')]
+    'g-sysadmin': [roleRef('systemAdmin')],
+    'g-secadmin': [roleRef('securityAdmin')],
+    'g-secauditor': [roleRef('auditAdmin')],
+    'g-ops': [roleRef('groupAdmin')],
+    'g-readonly': [roleRef('groupAuditor')]
   };
 
   /* 当前登录账户：原型可切换角色，用于对比系统管理员与安全管理员的账户管理视图 */
@@ -4254,16 +4272,22 @@
 
   /* ===================== 账户管理：数据 ===================== */
   /* 用户组：来自 M04 用户组管理；一个账户只能归属一个用户组（FR-RG-003） */
+  var ADMISSION_ROLES = ['humanAccess', 'm2mAccess'];
   var GROUPS = [
     { id: 'g-sysadmin', zh: '系统管理员组', en: 'System Admins', builtin: true,
+      admissionRoles: ['humanAccess'],
       desc: { zh: '承载平台全部管理能力的系统管理员账户', en: 'Accounts holding the platform system administrator capability' } },
     { id: 'g-secadmin', zh: '安全管理员组', en: 'Security Admins', builtin: true,
+      admissionRoles: ['humanAccess'],
       desc: { zh: '负责安全策略、账户激活与锁定的安全管理员账户', en: 'Accounts responsible for security policies and account activation' } },
     { id: 'g-secauditor', zh: '审计管理员组', en: 'Auditors', builtin: true,
+      admissionRoles: ['humanAccess'],
       desc: { zh: '负责日志审计与授权关系查看的审计管理员账户', en: 'Accounts responsible for log audit and authorization review' } },
     { id: 'g-ops', zh: '运维组', en: 'Operations',
+      admissionRoles: ['humanAccess'],
       desc: { zh: '日常运维人员，负责部署、训练任务与备份执行', en: 'Operators handling deployment, training jobs and backups' } },
     { id: 'g-readonly', zh: '只读审计组', en: 'Read-only',
+      admissionRoles: ['humanAccess'],
       desc: { zh: '仅需只读查看资源的业务审计人员', en: 'Business auditors with read-only access' } }
   ];
   function groupDesc(g) { return state.lang === 'zh-CN' ? g.desc.zh : g.desc.en; }
@@ -6432,7 +6456,9 @@
     });
   }
   function roleNamesOfGroup(gid) {
-    return (GROUP_ROLES[gid] || []).map(roleName);
+    var group = groupOf(gid);
+    var admissionNames = group ? group.admissionRoles.map(t) : [];
+    return (GROUP_ROLES[gid] || []).map(roleName).concat(admissionNames);
   }
   function resGroupNamesOfUserGroup(gid) {
     return resGroupsOfUserGroup(gid).map(rgName);
@@ -6660,11 +6686,58 @@
             '">' + t('btnRemove') + '</button></td></tr>';
       }).join('') + '</tbody></table>';
   }
+  function admissionRoleFieldHTML(selected) {
+    return '<fieldset class="f-field admission-field" data-field="admissionRoles">' +
+      '<legend class="f-label">' + t('secAdmissionRoles') + '<span class="req">*</span></legend>' +
+      '<div class="admission-choices">' + ADMISSION_ROLES.map(function (role) {
+        return '<label><input type="checkbox" name="admissionRole" value="' + role + '"' +
+          (selected.indexOf(role) !== -1 ? ' checked' : '') + ' />' + t(role) + '</label>';
+      }).join('') + '</div><p class="f-error" role="alert"></p></fieldset>';
+  }
+
+  function selectedAdmissionRoles(container) {
+    return ADMISSION_ROLES.filter(function (role) {
+      return container.querySelector('input[name="admissionRole"][value="' + role + '"]:checked');
+    });
+  }
+
+  function openAdmissionRolesModal(gid) {
+    var group = groupOf(gid);
+    if (!group || group.builtin) return;
+    var selected;
+    openConfirmModal({
+      title: t('editAdmissionRoles'),
+      bodyHTML: admissionRoleFieldHTML(group.admissionRoles),
+      confirmText: t('btnSave'),
+      guard: function () {
+        if (groupOf(gid) !== group) {
+          toast(t('errRoleGroupUnavailable'), 'info');
+          return false;
+        }
+        var field = $('modalBody').querySelector('.admission-field');
+        selected = selectedAdmissionRoles(field);
+        var missing = !selected.length;
+        field.classList.toggle('has-error', missing);
+        field.querySelector('.f-error').textContent = missing ? t('errAdmissionRequired') : '';
+        if (missing) field.querySelector('input').focus();
+        return !missing;
+      },
+      onConfirm: function () {
+        group.admissionRoles = selected;
+        renderDrawer();
+        renderUserGroupPage();
+        toast(t('toastAdmissionSaved'), 'ok');
+      }
+    });
+  }
+
   function openRoleBindModal(gid) {
     var bindGroup = groupOf(gid);
-    if (bindGroup && bindGroup.builtin) return;    // 内置用户组：角色由系统固化（OI-M04-007）
+    if (!bindGroup || bindGroup.builtin) return;
     var bound = (GROUP_ROLES[gid] || []).map(function (r) { return r.id; });
-    var items = BUILTIN_ROLES.filter(function (r) { return bound.indexOf(r.id) === -1; });
+    var items = BUILTIN_ROLES.filter(function (r) {
+      return !r.fixedGroup && bound.indexOf(r.id) === -1;
+    });
     if (!items.length) { toast(t('roleEmpty'), 'info'); return; }
     var html = '<table class="mini-table"><thead><tr>' +
       '<th class="col-check"></th><th>' + t('roleColName') + '</th>' +
@@ -6672,7 +6745,7 @@
       items.map(function (r) {
         return '<tr><td class="col-check"><input type="checkbox" class="pick-row" data-key="' +
           esc(r.id) + '" /></td>' +
-          '<td>' + esc(roleName(r)) + '</td>' +
+          '<td class="f-field">' + esc(roleName(r)) + '<p class="f-error" role="alert"></p></td>' +
           '<td>' + esc(state.lang === 'zh-CN' ? r.duty.zh : r.duty.en) + '</td></tr>';
       }).join('') + '</tbody></table>';
     openConfirmModal({
@@ -6682,20 +6755,28 @@
       danger: false,
       wide: true,
       guard: function () {
-        if (!pickedKeys().length) { toast(t('errPickNone'), 'info'); return false; }
-        return true;
+        var currentGroup = groupOf(gid);
+        if (!currentGroup || currentGroup.builtin) {
+          toast(t('errRoleGroupUnavailable'), 'info');
+          return false;
+        }
+        var selected = pickedKeys();
+        if (!selected.length) { toast(t('errPickNone'), 'info'); return false; }
+        var allValid = true;
+        $('modalBody').querySelectorAll('.pick-row').forEach(function (input) {
+          var role = roleRef(input.getAttribute('data-key'));
+          var invalid = input.checked && (!role || role.fixedGroup);
+          var feedback = input.closest('tr').querySelector('.f-error');
+          feedback.textContent = invalid ? t('errRoleUnavailable') : '';
+          feedback.parentElement.classList.toggle('has-error', invalid);
+          if (invalid) allValid = false;
+        });
+        return allValid;
       },
       onConfirm: function () {
-        var ids = pickedKeys();
-        var next = bound.concat(ids);
-        var adminRoles = ['sysadmin', 'secadmin', 'secauditor'].filter(function (id) {
-          return next.indexOf(id) !== -1;
-        });
-        if (adminRoles.length > 1) {
-          toast(t('errRoleConflict'), 'info');
-          return;
-        }
-        GROUP_ROLES[gid] = next.map(roleRef);
+        var existing = (GROUP_ROLES[gid] || []).map(function (role) { return role.id; });
+        var next = new Set(existing.concat(pickedKeys()));
+        GROUP_ROLES[gid] = Array.from(next, roleRef);
         renderDrawer();
         toast(t('toastRoleBound'), 'ok');
       }
@@ -8040,7 +8121,8 @@
                       hint: grpBuiltin ? 'tipBuiltinNoRename' : '' }) +
              fField('grpDesc', 'ugDescLabel', { required: true, type: 'textarea',
                     ph: t('ugDescPh'), hint: 'descHint',
-                    value: grp ? (state.lang === 'zh-CN' ? grp.desc.zh : grp.desc.en) : '' });
+                    value: grp ? (state.lang === 'zh-CN' ? grp.desc.zh : grp.desc.en) : '' }) +
+             (drawerState.mode === 'ugcreate' ? admissionRoleFieldHTML([]) : '');
     }
 
     if (drawerState.mode === 'ugmembers') {
@@ -8060,7 +8142,13 @@
       if (!pg) return '';
       /* 内置用户组：绑定角色由系统固化，只读展示（OI-M04-007）；关联资源组仍可调整 */
       var pgLocked = !!pg.builtin;
-      return '<div class="f-section">' + t('secBindRoles') + '</div>' +
+      return '<div class="f-section">' + t('secAdmissionRoles') + '</div>' +
+        '<div class="scope-tools"><span id="ugAdmissionRoles">' +
+          esc(joinNames(pg.admissionRoles.map(t))) + '</span>' +
+          (pgLocked ? '' : '<button type="button" class="btn btn-sm" id="btnEditAdmissionRoles">' +
+            t('editAdmissionRoles') + '</button>') +
+        '</div>' +
+        '<div class="f-section">' + t('secBindRoles') + '</div>' +
         (pgLocked ? '<p class="f-hint">' + t('permBuiltinHint') + '</p>' : '') +
         '<div class="scope-tools">' +
           (pgLocked
@@ -8412,6 +8500,11 @@
       el.addEventListener('input', function () { clearFieldError(key); });
       el.addEventListener('change', function () { clearFieldError(key); });
     });
+    if (drawerState.mode === 'ugcreate') {
+      $('drawerBody').querySelector('[data-field="admissionRoles"]').addEventListener('change', function (event) {
+        if (event.target.checked) clearFieldError('admissionRoles');
+      });
+    }
 
     if (drawerState.mode === 'rtlog') {
       var seg = $('rtSeg');
@@ -8479,6 +8572,9 @@
       return;
     }
     if (drawerState.mode === 'ugperm') {
+      if ($('btnEditAdmissionRoles')) $('btnEditAdmissionRoles').addEventListener('click', function () {
+        openAdmissionRolesModal(drawerState.ugId);
+      });
       if ($('btnBindRole')) $('btnBindRole').addEventListener('click', function () {
         openRoleBindModal(drawerState.ugId);
       });
@@ -8897,6 +8993,9 @@
         e.grpName = 'errNameDupGroup';
       }
       if (!val('grpDesc')) e.grpDesc = 'errRequired';
+      if (m === 'ugcreate' && !selectedAdmissionRoles($('drawerBody')).length) {
+        e.admissionRoles = 'errAdmissionRequired';
+      }
     }
     if (m === 'ruleedit') {
       var dr = drawerState.rule || blankRule();
@@ -9137,6 +9236,7 @@
     if (m === 'ugcreate') {
       var ugNew = {
         id: 'g-' + Date.now(), zh: val('grpName'), en: val('grpName'),
+        admissionRoles: selectedAdmissionRoles($('drawerBody')),
         desc: { zh: val('grpDesc'), en: val('grpDesc') }
       };
       GROUPS.push(ugNew);
@@ -9410,9 +9510,7 @@
   /* ===================== 基本信息弹窗 ===================== */
   function openInfoModal() {
     var r = currentRole();
-    var roles = (GROUP_ROLES[r.group] || []).map(function (x) {
-      return state.lang === 'zh-CN' ? x.zh : x.en;
-    }).join(state.lang === 'zh-CN' ? '、' : ', ');
+    var roles = joinNames(roleNamesOfGroup(r.group));
     $('infoBody').innerHTML = [
       ['infoAccount', state.role === 'admin' ? 'admin' : 'secadmin'],
       ['infoGroup', groupName(r.group)],
