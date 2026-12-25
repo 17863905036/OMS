@@ -2824,17 +2824,20 @@ def main():
         rgheads = s.texts("table.data thead th")
         check("表头 5 列且顺序与要求一致",
               rgheads == ["资源组名称", "用途说明", "资源数量", "已授权用户组", "操作"], str(rgheads))
-        check("列出 4 个资源组（含内置的「系统管理员资源组」）",
+        check("列出 4 个资源组，含两个迁入的普通资源组",
               s.js("return document.querySelectorAll('table.data tbody tr').length") == 4
-              and "系统管理员资源组" in
-                  s.js("return document.querySelector('table.data tbody').innerText"),
+              and all(name in s.js("return document.querySelector('table.data tbody').innerText")
+                      for name in ("admin_group", "public_group")),
               s.js("return document.querySelector('table.data tbody').innerText.replace(/\\n/g,' ');"))
-        check("内置资源组的删除按钮禁用并带说明",
-              s.js("""var b=document.querySelector('tr[data-rg="rg-sysadmin"] .link-btn.is-danger');
-                      return b && b.disabled && b.getAttribute('title')==='内置组不允许删除';"""))
-        check("点击内置资源组的（置灰）删除按钮不会弹出删除确认（OI-M04-006）",
-              s.js("""document.querySelector('tr[data-rg="rg-sysadmin"] .link-btn.is-danger').click();
-                      return document.getElementById('modalMask').hidden;"""))
+        s.js("""document.querySelector('tr[data-rg="rg-sysadmin"] [data-rg-act="delete"]').click();""")
+        blocked = s.js("return document.getElementById('modalBody').innerText")
+        check("admin_group 无资源但仍有绑定，提示先解绑并清理队列",
+              "解除所有业务实例绑定" in blocked and "清理对应队列" in blocked
+              and s.js("return document.getElementById('modalCancel').hidden;"))
+        s.click("#modalConfirm")
+        check("解绑前保留迁入组和授权",
+              s.js("""return document.querySelector('tr[data-rg="rg-sysadmin"]').children[3].innerText""").strip()
+              == "系统管理员组")
         rgrows = s.js("""return Array.from(document.querySelectorAll('table.data tbody tr')).map(function(r){
             return Array.from(r.children).slice(0,4).map(function(c){return c.innerText.trim();});});""")
         check("资源数量与组内资源数一致（生产 2 个 / 共享 0 个）",
@@ -2873,20 +2876,16 @@ def main():
               and s.js("return document.getElementById('drawerSubmit').innerText.trim();") == "关闭")
         s.js("""document.querySelector('tr[data-rg="rg-sysadmin"] [data-rg-act="edit"]').click();""")
         time.sleep(0.5)
-        check("内置资源组的名称字段只读、用途说明可改",
-              s.js("return document.getElementById('grpName').readOnly")
-              and not s.js("return document.getElementById('grpDesc').readOnly")
-              and "内置组不允许改名" in
-                  s.js("""return document.querySelector('[data-field="grpName"] .f-hint').innerText;"""))
+        check("admin_group 迁入后名称和用途说明均可修改",
+              not s.js("return document.getElementById('grpName').readOnly")
+              and not s.js("return document.getElementById('grpDesc').readOnly"))
         s.click("#drawerSubmit"); time.sleep(0.4)
-        # 内置资源组的授权关系不锁定（OI-M04-008 结论：暂不锁定，保持现状）
         s.js("""document.querySelector('tr[data-rg="rg-sysadmin"] [data-rg-act="grant"]').click();""")
         time.sleep(0.5)
-        check("内置资源组的「授权用户组」入口可用、已授权行的「移出」可点（OI-M04-008 暂不锁定）",
+        check("迁入资源组的「授权用户组」入口可用",
               s.js("return !!document.getElementById('btnGrantUg')")
               and not s.js("return document.getElementById('btnGrantUg').disabled")
-              and s.js("return document.querySelectorAll('#drawerBody [data-grant-del]').length;") >= 1
-              and s.js("return !document.querySelector('#drawerBody .link-btn.is-danger').disabled"))
+              and s.js("return document.querySelectorAll('#drawerBody .mini-table tbody tr').length;") >= 1)
         s.click("#drawerSubmit"); time.sleep(0.4)
         # 内置管理员账号固定归组，普通账号仍可被添加到内置组。
         s.go("#/settings/user-group")
@@ -2972,7 +2971,7 @@ def main():
               s.js("return document.querySelectorAll('table.data tbody tr').length") == 3)
         s.go("#/settings/user-group")
         check("用户组页面的「已关联资源组」同步去掉被删资源组（跨页一致）",
-              "共享资源组" not in s.js("return document.querySelector('table.data tbody').innerText"))
+              "public_group" not in s.js("return document.querySelector('table.data tbody').innerText"))
 
         # --- 创建资源组：重名校验 ---
         s.go("#/settings/resource-group")

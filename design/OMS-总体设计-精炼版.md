@@ -373,6 +373,14 @@ flowchart LR
 2. **组内多个角色、多个资源组取并集**。不做交集，也不设「拒绝优先」的负向授权——权限模型里没有 deny 规则，只做加法。
 3. **资源组平铺无层级**，资源归属由上层业务注册、OMS 只读。层级会让范围判定退化成树遍历，平铺则是一次集合成员检查。
 
+全新安装后没有预置资源组，存量环境按 OMS-MIG-001 迁移。`admin_group` 和 `public_group` 迁入后保留原资源归属和迁移后的授权关系，改名及删除规则与其他普通资源组一致。
+
+系统管理员可先创建空资源组，业务模块创建组内资源前，资源组须已绑定目标业务实例。每套 OMS 最多有 50 个资源组，现存迁入组计入总数。上限在创建时校验。
+
+删除资源组前，系统管理员须先逐一解除业务实例绑定。OMS 确认该实例内没有该组资源后同步清理对应队列，清理成功才解除绑定，失败则保留绑定并告警。全部解绑后，OMS 仍须实时确认全组无资源。删除成功时该组的授权自动失效，删除受阻时保留授权。
+
+系统管理员可管理资源组并查询业务组件返回的资源清单。系统审计员的资源组列表只返回名称和用途说明。组内资源清单与业务资源读取接口单独校验相应权限；操作日志查阅范围见需求规格 §5.2。
+
 OMS 内置角色随 OMS 版本预置，模块角色在模块安装或升级时注册。两类角色在运行时均只读（R-06）。模块只可注册自有前缀的权限点，OMS 预置角色编码保留。OMS 内置权限点编码以附录册为准。
 
 #### 3.1.2 判定：能力 × 范围
@@ -3203,7 +3211,7 @@ OMS 与上层业务之间的接口只有八个，全部固定路径、固定语�
 | 契约 | 方向 | 形态 | 失败语义 |
 | --- | --- | --- | --- |
 | 模块注册 | 业务 → OMS | `POST /oms/internal/v1/registry/modules` 同批提交菜单、API 及各自的权限点与可用角色 | 未注册的菜单不展示，未注册的 API 默认拒绝 |
-| 资源查询 | OMS → 业务 | OMS 回调 `GET /resources?type=&ids=&resourceGroupId=&instanceId=`；按 group+instance 过滤用于删绑定/删组前的实时盘点 | 失败：标记清单「陈旧」，**不删除既有归属**；按 group+instance 盘点失败时拒绝删绑定/删组（fail-closed） |
+| 资源查询 | OMS → 业务 | OMS 回调 `GET /resources?type=&ids=&resourceGroupId=&instanceId=`。解绑时按 `resourceGroupId + instanceId` 盘点，删组时仅按 `resourceGroupId` 跨实例盘点所有相关业务模块 | 查询失败时标记已有清单「陈旧」，**不删除既有归属**。任一实时盘点失败时拒绝对应的解绑或删组操作 |
 | 资源依赖 | OMS → 业务 | `POST /oms/internal/v1/resources/dependencies:query`，入参 `targets[] / direction / resourceTypes`；返回 `edges[]`（source 类型/ID/模块/资源组/实例、target ID/实例、refType） | 失败：**拒绝变更**（fail-closed），错误码见 MC-001 附录 A |
 | 备份执行 | OMS → 业务 | `POST <模块注册时声明的 backupEndPoint>`，入参 `taskId / componentId / timestamp`；返回 tar.gz 流 | 该组件失败按计划配置决定整单或部分失败；不阻断其他组件；失败告警 |
 | 可见范围 | 业务 → OMS | `GET /oms/internal/v1/authz/scope` | 失败：**拒绝请求**（fail-closed），不做推测 |

@@ -521,7 +521,7 @@ flowchart LR
 | 场景 | 行为 |
 | --- | --- |
 | 物理集群超过 20 | 拒绝新建，409 `MC_SCALE_LIMIT_EXCEEDED`；已有集群不受影响 |
-| 产品级资源组超过 50 | 拒绝新建，409 `MC_SCALE_LIMIT_EXCEEDED`；已有资源组不受影响 |
+| 新建资源组将导致产品级资源组超过 50 | 创建时统计所有现存资源组（含存量迁入组）。超限返回 409 `MC_SCALE_LIMIT_EXCEEDED`；已有资源组可继续使用 |
 | 每集群业务实例超过 1 | 允许；生产按部署约定控制，产品不硬性拒绝 |
 | 管理实例超过 1 / 集群 | 允许；各实例独立，不共享状态 |
 
@@ -1067,7 +1067,7 @@ sequenceDiagram
 
 正式结论：资源组与实例是多对多。一个资源组可以只对接一个实例，也可以对接多个实例；两种都是正常产品形态，单实例只是绑定集合大小为 1 的特例，不是默认门禁。
 
-**归属边界**：资源实例由上层业务模块持有，`resource_group_id` / `instance_id` 是业务记录上的字段；`cluster_id` 由实例推导，不单独成为放置维度。OMS 只持有 `resource_group_instance`（允许哪些组落在哪些实例、队列名、期望容量）和授权关系，不建资源表。创建资源前，业务模块调用 OMS 的放置校验（接口在 4.2 定义）；删除绑定、删除资源组时，OMS 回调模块的资源清单接口实时盘点（按 `resourceGroupId + instanceId` 过滤，契约见 HLD-001 8.6）。这样 OMS 不需要、也不应该复制一份资源清单。
+**归属边界**：资源实例由上层业务模块持有，`resource_group_id` / `instance_id` 是业务记录上的字段；`cluster_id` 由实例推导，不单独成为放置维度。OMS 只持有 `resource_group_instance`（允许哪些组落在哪些实例、队列名、期望容量）和授权关系，不建资源表。创建资源前，业务模块调用 OMS 的放置校验（接口在 4.2 定义）；OMS 回调模块的资源清单接口实时盘点，解绑时按 `resourceGroupId + instanceId` 过滤，删组时仅按 `resourceGroupId` 跨实例查询（契约见 HLD-001 8.6）。这样 OMS 不需要、也不应该复制一份资源清单。
 
 - **业务行为**：创建资源组时可绑定一个或多个实例；也允许先建空组、再补绑定。绑定可后续增减；创建资源时在绑定内选一个实例，`instance_id` 选定后不可变。只配一个绑定时就是单实例资源组，不需要额外开关。
 - **数据模型**：`resource_group_instance(resource_group_id, instance_id, queue_name, desired_capacity)` 一行一个 (资源组, 实例) 绑定，`(resource_group_id, instance_id)` 唯一。`queue_name` 是集群内唯一的 Volcano Queue 名，创建后不可变；`desired_capacity` 是该队列的 NPU 容量上限（ResourceList；v1 只设置实例所属集群的 NPU 资源名，CPU/内存不作为组配额）。不设 `queue_state`：绑定存在即表示队列已在加绑定时同步创建成功；实例是否健康由 agent 心跳的 `instance_state` 回答（3.1.2）。
@@ -1089,7 +1089,8 @@ sequenceDiagram
 
 - 加绑定：OMS 同步调 agent ensure `volcano.sh/v1beta1 Queue`，`spec.capability` 取 `desired_capacity`；成功后写绑定；失败不落绑定，返回错误。
 - 改容量：OMS 同步调 agent patch `spec.capability`；成功后更新 `desired_capacity`；失败返回错误。只影响后续调度，不驱逐已运行任务。调低到低于当前 `allocated` 时，存量继续跑，新任务排队。
-- 删绑定：先按 `(组, 实例)` 查业务模块资源；为空后同步调 agent 删 Queue；成功后才删绑定；失败保留绑定并告警。
+- 删绑定：先按 `(组, 实例)` 查业务模块资源。为空后同步调 agent 删除 Queue，成功后才删绑定，失败保留绑定并告警，管理员可重试。
+- 删除资源组（FR-RG-001）：系统管理员须先逐一完成解绑和队列清理。删组时仍有绑定或队列清理未完成则拒绝。全部解绑后，按组实时盘点所有相关业务模块，即使从未绑定过实例也须确认全组无资源。删除受阻时保留资源组和授权，删除成功时授权失效。
 - 实例下线：3.1.2 置 `DRAINING`，停止新放置；迁空后删绑定与 Queue。
 - 漂移：agent 周期上报 observed（队列是否存在、`spec.capability`、`status.allocated`）；与 `desired_capacity` 不一致时重新同步 apply，连续失败告警；队列 observed（用量）不参与准入；实例健康由 `instance_state` 表达，并参与准入。
 
@@ -1287,7 +1288,7 @@ sequenceDiagram
 
 - 队列 `spec.capability` vs `desired_capacity`：漂移时重新同步 apply；连续失败告警（3.1.1）。
 - 审计按 `event_id` 去重与缺口检测；缺口超阈值告警。
-- 删除绑定 / 删组前按 `resourceGroupId + instanceId` 实时查业务模块资源清单（HLD-001 8.6）；查询失败 fail-closed。
+- 解绑前按 `resourceGroupId + instanceId` 实时盘点，全部解绑并清理队列后，删组前按 `resourceGroupId` 实时盘点（HLD-001 8.6）。有资源或查询失败时拒绝对应操作。
 - OMS 不持有资源行；`resource.instance_id` 由业务模块记录，OMS 只在放置与盘点时引用。
 
 ### 5.6 脑裂、时钟与版本

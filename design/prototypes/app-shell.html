@@ -2386,6 +2386,7 @@
       delRgImpGrants: '该资源组已授权 {n} 个用户组（{names}）；删除后这些授权关系**自动失效**，相关成员随即失去该资源组范围内的访问权限',
       delRgImpNone: '该资源组尚未授权任何用户组',
       delRgBlockedTitle: '无法删除资源组',
+      delRgBindings: '请先解除所有业务实例绑定。OMS 会在解绑时清理对应队列。队列清理失败时会保留绑定，请重试解绑。',
       delRgBlockedBody: '资源组「{name}」下仍有 {n} 个资源。资源归属由上层业务模块维护，OMS 侧无法移动资源，需由业务侧调整资源归属后才能删除。（FR-RG-001）',
       delRgConfirm: '确认删除',
       btnGotIt: '知道了',
@@ -3356,6 +3357,7 @@
       delRgImpGrants: 'The group is granted to {n} user groups ({names}); those grants **expire automatically** and the members immediately lose access to this scope',
       delRgImpNone: 'The group is not granted to any user group',
       delRgBlockedTitle: 'Cannot Delete Resource Group',
+      delRgBindings: 'Remove all instance bindings first. OMS cleans up each queue during unbinding. If cleanup fails, the binding remains. Retry unbinding.',
       delRgBlockedBody: 'Resource group "{name}" still holds {n} resource(s). Membership is maintained by upper-layer business modules and OMS cannot move resources, so the business side must adjust them first. (FR-RG-001)',
       delRgConfirm: 'Delete',
       btnGotIt: 'Got it',
@@ -4293,12 +4295,12 @@
   function groupDesc(g) { return state.lang === 'zh-CN' ? g.desc.zh : g.desc.en; }
 
   /* ---------- 资源组与纳管资源（M04 FR-RG-001 / FR-RG-004） ----------
-     资源由上层业务模块维护，OMS 只维护「资源归属资源组」与「资源组授权用户组」两类关系。
+     存量环境示例。资源归属由上层业务模块维护，OMS 维护实例绑定和用户组授权。
      grants = 该资源组已授权的用户组 id；用户组页面的「已关联资源组」由这里反查得到。 */
   var RESOURCE_GROUPS = [
-    { id: 'rg-sysadmin', zh: '系统管理员资源组', en: 'System Administrators', builtin: true,
-      desc: { zh: '内置资源组：系统管理员可见的全部资源的承载组',
-              en: 'Built-in group holding all resources visible to the system administrator' },
+    { id: 'rg-sysadmin', zh: 'admin_group', en: 'admin_group',
+      desc: { zh: '从旧系统迁入的管理资源组', en: 'Administrative resources migrated from the legacy system' },
+      bindingCount: 1,
       grants: ['g-sysadmin'] },
     { id: 'rg-prod', zh: '生产资源组', en: 'Production',
       desc: { zh: '生产环境的模型部署与训练资源', en: 'Model deployment and training resources in production' },
@@ -4306,7 +4308,7 @@
     { id: 'rg-dev', zh: '开发测试资源组', en: 'Dev & Test',
       desc: { zh: '开发与测试环境的资源，供日常联调使用', en: 'Resources for development and testing' },
       grants: ['g-sysadmin', 'g-ops'] },
-    { id: 'rg-shared', zh: '共享资源组', en: 'Shared',
+    { id: 'rg-shared', zh: 'public_group', en: 'public_group',
       desc: { zh: '跨部门共享的公共资源', en: 'Public resources shared across departments' },
       grants: ['g-sysadmin', 'g-secauditor'] }
   ];
@@ -6875,11 +6877,7 @@
         '<button type="button" class="link-btn" data-rg-act="edit">' + t('ruleEdit') + '</button>' +
         '<button type="button" class="link-btn" data-rg-act="res">' + t('rgRes') + '</button>' +
         '<button type="button" class="link-btn" data-rg-act="grant">' + t('rgGrant') + '</button>' +
-        (g.builtin
-          ? '<button type="button" class="link-btn is-danger" disabled title="' +
-            esc(t('tipBuiltinNoDelete')) + '">' + t('ruleDelete') + '</button>'
-          : '<button type="button" class="link-btn is-danger" data-rg-act="delete">' +
-            t('ruleDelete') + '</button>') +
+        '<button type="button" class="link-btn is-danger" data-rg-act="delete">' + t('ruleDelete') + '</button>' +
       '</div></td>' +
     '</tr>';
   }
@@ -7027,13 +7025,15 @@
   /* ---------- 删除资源组：组内有资源则拒绝，有授权则提示后自动失效 ---------- */
   function openDeleteResourceGroupModal(rgId) {
     var rg = rgById(rgId);
-    if (!rg || rg.builtin) return;        // 内置资源组不允许删除
+    if (!rg) return;
     var res = resOfGroup(rgId);
     var grants = groupsOfResourceGroup(rgId);
-    if (res.length) {
+    if (res.length || rg.bindingCount) {
+      var reason = res.length ? tf('delRgBlockedBody', { name: esc(rgName(rg)), n: res.length })
+                              : t('delRgBindings');
       openConfirmModal({
         title: t('delRgBlockedTitle'),
-        bodyHTML: '<p>' + tf('delRgBlockedBody', { name: esc(rgName(rg)), n: res.length }) + '</p>',
+        bodyHTML: '<p>' + reason + '</p>',
         confirmText: t('btnGotIt'),
         danger: false,
         hideCancel: true
@@ -7050,6 +7050,8 @@
       confirmText: t('delRgConfirm'),
       danger: true,
       onConfirm: function () {
+        if (rgById(rgId) !== rg) return;
+        if (resOfGroup(rgId).length || rg.bindingCount) return openDeleteResourceGroupModal(rgId);
         RESOURCE_GROUPS.splice(RESOURCE_GROUPS.indexOf(rg), 1);   // 授权关系随删除自动失效
         renderResourceGroupPage();
         toast(tf('toastRgDeleted', { name: rgName(rg) }), 'ok');
@@ -8113,7 +8115,7 @@
       var editing = drawerState.mode === 'ugedit' || drawerState.mode === 'rgedit';
       var grp = editing ? (isUg ? groupOf(drawerState.ugId) : rgById(drawerState.rgId)) : null;
       if (editing && !grp) return '';
-      var grpBuiltin = !!(grp && grp.builtin);
+      var grpBuiltin = !!(isUg && grp && grp.builtin);
       return fField('grpName', isUg ? 'ugNameLabel' : 'rgNameLabel',
                     { required: true, ph: t(isUg ? 'ugNamePh' : 'rgNamePh'),
                       value: grp ? (state.lang === 'zh-CN' ? grp.zh : grp.en) : '',
@@ -9222,7 +9224,7 @@
       var isUe = m === 'ugedit';
       var ge = isUe ? groupOf(drawerState.ugId) : rgById(drawerState.rgId);
       if (ge) {
-        if (!ge.builtin) { ge.zh = val('grpName'); ge.en = val('grpName'); }
+        if (!isUe || !ge.builtin) { ge.zh = val('grpName'); ge.en = val('grpName'); }
         ge.desc.zh = val('grpDesc');
         ge.desc.en = val('grpDesc');
       }
